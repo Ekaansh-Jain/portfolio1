@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ekaansh Jain</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Ekaansh Jain — AI/ML engineer. Multi-agent systems, reinforcement learning, LLM agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="tech-keyboard.js" defer></script>
+<script src="hero-bulge.js" defer></script>
+</head>
+<body>
+
+<!-- NAV -->
+<div id="nav">
+  <div id="nav-inner">
+    <div class="nav-links">
+      <a href="#experience">Experience</a>
+      <a href="#projects">Projects</a>
+      <a href="#stack">Stack</a>
+      <a href="#contact">Contact</a>
+    </div>
+  </div>
+  <div id="progress"></div>
+</div>
+
+<!-- CASE STUDY OVERLAY -->
+<div id="case-overlay" class="case-overlay" hidden>
+  <div class="case-topbar">
+    <div class="brand">Ekaansh Jain</div>
+    <div id="case-close" class="case-close">Close</div>
+  </div>
+  <div class="case-body rail-grid case-grid">
+    <div class="case-rail">
+      <div>
+        <div class="label-sm">Project</div>
+        <div id="case-title" class="case-title"></div>
+      </div>
+      <div>
+        <div class="label-sm">Date</div>
+        <div id="case-date" class="val-13"></div>
+      </div>
+      <div>
+        <div class="label-sm">Stack</div>
+        <div id="case-stack" class="val-13 lh"></div>
+      </div>
+      <div>
+        <div class="label-sm">Headline result</div>
+        <div id="case-headline" class="val-13 lh"></div>
+      </div>
+      <a id="case-gh" href="#" target="_blank" rel="noopener" class="case-gh" hidden></a>
+    </div>
+    <div class="case-main">
+      <div id="case-hero" class="mock mock-16-9 shot" role="img" aria-label="Project interface"></div>
+      <div>
+        <div class="case-h">The problem</div>
+        <div id="case-problem" class="case-p"></div>
+      </div>
+      <div>
+        <div class="case-h">Approach</div>
+        <div id="case-approach" class="case-p"></div>
+      </div>
+      <div>
+        <div class="case-h">Result</div>
+        <div id="case-result" class="case-p"></div>
+      </div>
+      <div id="case-next" class="case-next">
+        <div>
+          <div class="label-sm">Next project</div>
+          <div id="case-next-title" class="case-next-title"></div>
+        </div>
+        <div class="case-next-cta">Read &rarr;</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HERO -->
+<div id="top" class="hero-fixed">
+  <div id="hero-inner" class="hero-inner">
+    <div class="hero-content">
+      <div class="hero-name-wrap">
+        <h1 id="hero-name-measure" class="hero-name-measure">Ekaansh Jain</h1>
+        <div class="hero-tag">
+          <svg class="hero-tag-arrow" width="26" height="26" viewBox="0 0 26 26" fill="none">
+            <path d="M22 21C14 21 8 15 6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+            <path d="M3.5 10L6 4.5L11.5 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>AI Engineer</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="hero-spacer"></div>
+
+<div class="sheet">
+
+  <!-- EXPERIENCE -->
+  <div class="art-plate" data-art-for="experience" aria-hidden="true"><span class="art-soft"></span></div>
+  <div id="experience" class="section-stage sec-exit" data-exit-at="0.23">
+    <div class="rail-col-only"><div class="exp-curtain label-rail">Experience</div></div>
+    <div class="exp-stage">
+      <div id="exp-hover" class="exp-curtain exp-block">
+        <div class="exp-copy">Most recently <span class="exp-term" data-exp="0">AI/ML Intern at Apsidata Solutions</span>, before that first place at the <span class="exp-term" data-exp="1">INNOAI Hackathon</span> and at the <span class="exp-term" data-exp="2">Samsung PRISM Gen AI Hackathon</span>, and currently finishing a Computer Science degree at <span class="exp-term" data-exp="3">VIT Vellore</span>.</div>
+        <div class="exp-divider"></div>
+        <div class="exp-win">
+          <div class="exp-win-bar">
+            <span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span>
+            <span id="exp-win-title" class="exp-win-title"></span>
+          </div>
+          <div class="exp-meta-box">
+            <div id="exp-meta" class="exp-meta-line"></div>
+            <div id="exp-text" class="exp-meta-text"></div>
+            <div id="exp-note" class="exp-meta-note"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROJECTS -->
+  <div class="art-plate" data-art-for="projects" aria-hidden="true"><span class="art-soft"></span></div>
+  <div id="projects" class="projects-pin">
+    <div class="projects-sticky">
+      <div class="rail-col-only"><div class="reveal label-rail">Projects</div></div>
+      <div class="projects-stage sec-exit">
+        <div class="macwin-hinge">
+        <div id="macwin" class="macwin">
+          <div class="macwin-bar">
+            <div id="dot-skip" title="Skip to stack" class="dot dot-red"></div>
+            <div id="dot-prev" title="Previous project" class="dot dot-yellow"></div>
+            <div id="dot-open" title="Open case" class="dot dot-green"></div>
+            <div id="active-slug" class="macwin-slug"></div>
+            <div class="macwin-spacer"></div>
+          </div>
+          <div id="macwin-shot" class="macwin-shot">
+            <div class="panel shot" data-panel="0" style="--shot:url('uploads/drone.jpg')" role="img" aria-label="UTM drone arbitration system interface"></div>
+            <div class="panel shot" data-panel="1" style="--shot:url('uploads/energy.jpg')" role="img" aria-label="Microgrid P2P trading dashboard"></div>
+            <div class="panel shot" data-panel="2" style="--shot:url('uploads/grant.jpg')" role="img" aria-label="AI grant evaluator interface"></div>
+          </div>
+        </div>
+        </div>
+        <div class="projects-foot">
+          <div id="ind" class="ind">
+            <div id="go-0" class="track-track"><div data-track="0" class="track-fill"></div></div>
+            <div id="go-1" class="track-track"><div data-track="1" class="track-fill"></div></div>
+            <div id="go-2" class="track-track"><div data-track="2" class="track-fill"></div></div>
+          </div>
+          <div class="caption">
+            <div id="active-title" class="active-title"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STACK -->
+  <div class="art-plate" data-art-for="stack" aria-hidden="true"><span class="art-soft"></span></div>
+  <div id="stack" class="section-stage sec-exit">
+    <div class="rail-col-only"><div class="reveal label-rail">Stack</div></div>
+    <div class="reveal stack-wrap">
+      <tech-keyboard class="tech-keyboard-el"></tech-keyboard>
+      <div class="stack-caption">
+        <div id="key-label" class="key-label"></div>
+        <div id="key-note" class="key-note"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTACT -->
+  <!-- the runway is pure scroll distance: it is pulled up over Stack with a
+       negative margin so .contact-scene pins the moment Stack fills the
+       screen, then holds pinned for 1.5 viewports while the painting
+       cross-dissolves in over it. Nothing ever slides. -->
+  <div id="contact" class="contact-runway">
+  <div class="contact-scene">
+    <div class="contact-art"><span class="contact-soft"></span></div>
+    <div class="contact-floor">
+      <div class="contact-title">Let's<br>talk.</div>
+      <div class="contact-links">
+        <a href="mailto:ekaanshofficial13@gmail.com" class="contact-link">
+          <span class="contact-link-name">Email</span>
+          <span class="contact-link-note">reach out directly</span>
+        </a>
+        <a href="https://github.com/Ekaansh-Jain" target="_blank" rel="noopener" class="contact-link">
+          <span class="contact-link-name">GitHub</span>
+          <span class="contact-link-note">see the code</span>
+        </a>
+        <a href="https://linkedin.com/in/ekaansh-jain13" target="_blank" rel="noopener" class="contact-link">
+          <span class="contact-link-name">LinkedIn</span>
+          <span class="contact-link-note">let's connect</span>
+        </a>
+        <a href="uploads/ekaanshjain_resume.pdf" target="_blank" class="contact-link">
+          <span class="contact-link-name">R&eacute;sum&eacute;</span>
+          <span class="contact-link-note">download PDF</span>
+        </a>
+      </div>
+    </div>
+    <div class="footer-row">
+      <div class="footer-note">Ekaansh Jain &middot; 2026</div>
+      <div class="footer-note">Built by hand</div>
+    </div>
+  </div>
+  </div>
+
+</div>
+
+<script src="script.js" defer></script>
+<script src="pull-cord.js" defer></script>
+</body>
+</html>
