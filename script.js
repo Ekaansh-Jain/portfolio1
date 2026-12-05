@@ -523,7 +523,7 @@
       activeTitleEl.style.transform = 'translateY(6px)';
       activeTitleEl.textContent = CASES[i].title;
       requestAnimationFrame(() => {
-        activeTitleEl.style.transition = 'opacity .55s ' + EASE + ',clip-path .8s ' + EASE + ',transform .6s ' + EASE;
+        activeTitleEl.style.transition = 'opacity .45s ' + EASE + ',clip-path .6s ' + EASE + ',transform .5s ' + EASE;
         activeTitleEl.style.opacity = '1';
         activeTitleEl.style.clipPath = 'inset(-24px)';
         activeTitleEl.style.transform = 'none';
@@ -1049,6 +1049,7 @@
       // WebGL canvas parked behind the page) is the single biggest win on the
       // hero -> Experience scroll, which is exactly where the jank was.
       const covered = y >= vh;
+      const inkWin = !!(window.__brush && window.__brush.windowed);
       if (heroFixed) heroFixed.classList.toggle('gone', covered);
       if (!covered) {
         const p = Math.min(1, y / vh);
@@ -1066,10 +1067,10 @@
         // for free. Transform and opacity are compositor-only: they cost
         // nothing per frame no matter how big the layer is.
         heroInner.style.transform = 'translateY(' + (-y * 0.24) + 'px) scale(' + (1 - eased * 0.12) + ')';
-        // the name gives itself up to the ink: gone by half a viewport, which
-        // is where the painting has bloomed (ink-reveal.js). There is no sheet
-        // sliding over it any more, so the hero has to leave by itself
-        const g = Math.min(1, Math.max(0, (y / vh - 0.08) / 0.32));
+        // with the ink window (ink-reveal.js) the name BREAKS into the ink
+        // (hero-bulge.js erodes it), so it is not faded here. Without it the
+        // old cross-fade: gone by half a viewport
+        const g = inkWin ? 0 : Math.min(1, Math.max(0, (y / vh - 0.08) / 0.32));
         heroInner.style.opacity = String((1 - eased * 0.55) * (1 - g * g * (3 - 2 * g)));
       }
     }
@@ -1077,12 +1078,20 @@
     // Experience fades in where it stands while the ink clears: the copy from
     // half a viewport, its window a beat later. Dormant (click-through to the
     // hero) until it is really there
+    // With the ink window it is simply THERE, fully drawn under the hero's
+    // paper, and the ink uncovers it; it takes clicks once the ink is nearly done
     if (expEl) {
       const sm = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
-      const eo = sm((y / vh - 0.4) / 0.3);
-      expEl.style.setProperty('--exp-o', eo.toFixed(3));
-      expEl.style.setProperty('--exp-w', sm((y / vh - 0.5) / 0.28).toFixed(3));
-      expEl.classList.toggle('dormant', eo < 0.05);
+      if (window.__brush && window.__brush.windowed) {
+        expEl.style.setProperty('--exp-o', '1');
+        expEl.style.setProperty('--exp-w', '1');
+        expEl.classList.toggle('dormant', y < vh * 0.85);
+      } else {
+        const eo = sm((y / vh - 0.4) / 0.3);
+        expEl.style.setProperty('--exp-o', eo.toFixed(3));
+        expEl.style.setProperty('--exp-w', sm((y / vh - 0.5) / 0.28).toFixed(3));
+        expEl.classList.toggle('dormant', eo < 0.05);
+      }
     }
 
     progressEl.style.width = (docH > 0 ? Math.min(100, (y / docH) * 100) : 0) + '%';
@@ -1162,7 +1171,7 @@
     // section covers the viewport and out as it uncovers holds it at full for
     // however long the section lasts, and still works for the 100vh ones.
     const ramp = 0.9 * vh;
-    const brushOn = !!(window.__brush && artPlates[0] && artPlates[0].el.classList.contains('brush'));
+    const brushOn = !!(window.__brush && window.__brush.windowed && artPlates[0]);
     const raw = plateRects.map((r, i) => {
       const rising = Math.max(0, Math.min(1, (vh - r.top) / ramp));
       const falling = Math.max(0, Math.min(1, r.bottom / ramp));
@@ -1171,9 +1180,11 @@
       // strength as soon as there is anything to paint, and only its departure
       // is an opacity fade.
       if (i === 0 && brushOn) {
-        // the ink plays over 0.7vh of scroll, not the plate's 0.9 (round 9:
-        // "fasten the ink a little"). The copy and the hero fade follow it
-        window.__brush.set(Math.min(1, rising * 0.9 / 0.7));
+        // round 15: the ink takes the whole runway (1vh; it was 0.7) and
+        // glides after the scroll (ink-reveal.js), so the reveal is slower and
+        // pours. The plate is at rest strength under the hero's paper already
+        // (from y itself: `rising` saturates at 0.9vh and would park it at .9)
+        window.__brush.set(Math.min(1, y / vh));
         const t = rising > 0.001 ? falling : 0;
         return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / 0.3);
       }

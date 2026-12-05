@@ -419,7 +419,8 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    (round 5). Played after the pin, the window was scrolling away natively while
    script pulled it toward the dock, and the two fought every frame: that was
    the lag, and the reason it stretched so far. */
-.projects-pin{position:relative;height:calc(100vh + var(--n,3) * 80vh + 35vh);margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
+/* 58vh of scroll per project (was 80: "a bit slow", round 15) */
+.projects-pin{position:relative;height:calc(100vh + var(--n,3) * 58vh + 35vh);margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
 .projects-sticky{position:sticky;top:0;height:100vh;display:flex;align-items:center;justify-content:center}
 .projects-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;
   perspective:1400px}
@@ -492,7 +493,7 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    to pin permanently, and the clip-path/opacity transition here runs only on a
    discrete slide change (not per scroll frame), which the browser promotes for
    the duration on its own */
-.panel{position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgb(var(--mock-a)) 0 8px,rgb(var(--mock-b)) 8px 16px);display:flex;align-items:center;justify-content:center;opacity:0;clip-path:inset(0 0 0 100%);transition:opacity .7s cubic-bezier(.16,1,.3,1),clip-path .9s cubic-bezier(.16,1,.3,1)}
+.panel{position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgb(var(--mock-a)) 0 8px,rgb(var(--mock-b)) 8px 16px);display:flex;align-items:center;justify-content:center;opacity:0;clip-path:inset(0 0 0 100%);transition:opacity .5s cubic-bezier(.22,1,.36,1),clip-path .62s cubic-bezier(.22,1,.36,1)}
 .panel[data-panel="0"]{opacity:1;clip-path:inset(0)}
 
 /* real project screenshots, top-anchored so the page header survives the 16:9
@@ -914,7 +915,7 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 .contact-link-name{font-size:clamp(17px,1.7vw,22px);letter-spacing:-.02em;color:#f4f2ee;background-image:linear-gradient(#f4f2ee,#f4f2ee);background-size:0 1px;background-repeat:no-repeat;background-position:100% 100%;padding-bottom:3px;transition:background-size .38s cubic-bezier(.16,1,.3,1),opacity .38s}
 .contact-link:hover .contact-link-name{background-size:100% 1px}
 .contact-link-note{font-size:12px;letter-spacing:.04em;color:rgba(244,242,238,.58);margin-top:3px;transition:opacity .38s}
-.footer-row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(244,242,238,.22);padding:16px 56px 22px;gap:24px;--p:0;opacity:var(--p);transition:opacity .12s linear}
+.footer-row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:16px 56px 22px;gap:24px;--p:0;opacity:var(--p);transition:opacity .12s linear}
 .footer-note{font-size:12.5px;color:rgba(244,242,238,.68)}
 
 /* ---------- phones ----------
@@ -959,11 +960,17 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 /* the cord belongs to the page, not to a case: it would hang over the case's top bar */
 body:has(.case-overlay:not([hidden])) #cord{visibility:hidden}
 
-/* ink-reveal.js: the canvas draws the painting AND reproduces the veil band
-   itself (so the ink can sit above the veil at full strength). The plate's own
-   veil and peak therefore step aside while it is in charge. */
-.art-plate.ink{opacity:calc(var(--p) * var(--adapt))}
-.art-plate.ink::after{display:none}
+/* ink-reveal.js (round 15): the ink opens WINDOWS onto Experience. Its canvas
+   is the hero's paper, so while it runs the whole hero is lifted above the
+   sheet, Experience sits underneath fully drawn, and the canvas paints the page
+   colour wherever the ink has not reached yet. The hero takes no clicks: the
+   sheet's own dormant flag decides when Experience does. .inking keeps the hero
+   up past 1vh while the glide is still landing. */
+.ink-cover{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+html.ink-window .hero-fixed{z-index:2;pointer-events:none}
+.hero-fixed.gone.inking{visibility:visible}
+/* the tag fades with the letters' break, frame by frame: no easing of its own */
+.hero-fixed.inking .hero-tag{transition:none}
 
 /* MORE PAINTING (round 5): the user wanted the backdrops clearly visible in
    both themes. Light peaks went up and the veils down above. A dark painting

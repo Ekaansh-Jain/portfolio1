@@ -142,15 +142,44 @@
       gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
     }
   `;
+  /* At rest this is one texture fetch and an alpha compare. uBreak (0..1,
+     from ink-reveal.js via window.__heroBreak) erodes the letters into the
+     ink drawn under them: noise patches let go first, the glyphs wobble as
+     the water takes them. The noise needs highp where it exists: a sin hash
+     at mediump bands into stripes on mobile GPUs. */
   const FRAG = `
-    /* mediump: this shader is one texture fetch and an alpha compare. highp
-       costs real throughput on integrated and mobile GPUs and cannot change
-       the result of either operation. */
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
+    #endif
     uniform sampler2D uTex;
+    uniform float uBreak, uAsp;
     varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float n(vec2 p){
+      vec2 i = floor(p), f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+    }
     void main(){
-      vec4 c = texture2D(uTex, vUv);
+      vec2 uv = vUv;
+      float keep = 1.0;
+      if (uBreak > 0.0) {
+        // warped, several octaves: the holes come out as soft pools and
+        // threads, not as the value-noise grid (that read as a glitch)
+        vec2 q = vUv * vec2(24.0 * uAsp, 24.0);
+        vec2 w = vec2(n(q * 0.3), n(q * 0.3 + 5.0)) - 0.5;
+        float nz = 0.5 * n(q + w * 4.0) + 0.3 * n(q * 2.1 + w * 3.0 + 7.0) + 0.2 * n(q * 4.7 + 3.0);
+        // the glyphs smear and sink a little as the water takes them
+        uv += (vec2(n(q * 0.22 + 11.0), n(q * 0.22 + 23.0)) - vec2(0.5, 0.75)) * 0.014 * uBreak;
+        // a WIDE soft threshold: the glyphs thin and mottle as they go, so
+        // they melt into the ink; a narrow one shattered them into chips
+        float t = uBreak * 1.45 - 0.32;
+        keep = smoothstep(t, t + 0.32, nz);
+      }
+      vec4 c = texture2D(uTex, uv);
+      c.a *= keep;
       if (c.a < 0.004) discard;
       gl_FragColor = c;
     }
@@ -208,6 +237,7 @@
 
     material.uniforms.uElevation.value = dist * ELEVATION;
     material.uniforms.uHalfW.value = textHalfW;
+    material.uniforms.uAsp.value = vw / Math.max(1, vh);
 
     renderer.setPixelRatio(dpr);
     renderer.setSize(vw, vh, true);
@@ -370,6 +400,22 @@
     if (!driftRaf) driftRaf = requestAnimationFrame(drawDrift);
   }
 
+  /* The name breaking into the ink (ink-reveal.js calls this as its glide
+     moves). Outside the interactive loop it draws on its own coalesced frame,
+     like the drift: never inside a scroll event. */
+  let breakRaf = 0;
+  window.__heroBreak = b => {
+    if (!material) return;
+    material.uniforms.uBreak.value = b;
+    if (running || breakRaf) return;
+    breakRaf = requestAnimationFrame(() => {
+      breakRaf = 0;
+      if (running || !material) return;
+      material.uniforms.uSpread.value = spread + introSpread;
+      renderer.render(scene, camera);
+    });
+  };
+
   async function boot() {
     THREE = await import(THREE_URL);
     /* antialias:false, deliberately. MSAA only smooths GEOMETRY edges, and the
@@ -399,7 +445,9 @@
         uRadius: { value: RADIUS },
         uElevation: { value: 0 },
         uSpread: { value: 0 },
-        uHalfW: { value: 1 }
+        uHalfW: { value: 1 },
+        uBreak: { value: 0 },
+        uAsp: { value: 1 }
       },
       vertexShader: VERT,
       fragmentShader: FRAG,
