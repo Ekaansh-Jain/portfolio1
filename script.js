@@ -10,11 +10,28 @@
       shot: 'drone simulation view',
       image: 'uploads/drone.jpg',
       slug: 'drone-utm',
+      summary: "LLM agents decide who yields; a simulator checks every answer before anything flies.",
+      stats: [["100%", "collision-free"], ["145+", "scenarios"], ["0.65s", "600 conflicts, 50 drones"]],
       repo: null,
       repoNote: 'Patent pending',
       problem: 'Unmanned traffic management has to keep many drones apart in shared airspace. Rule-based separation is rigid and treats every aircraft the same, so conflicts get resolved in ways that are safe but unfair, and the cost falls on whichever drone happens to be easiest to move.',
       approach: 'Architected a multi-agent LangGraph system where LLM agents assess drone flexibility to guide a cost-minimizing arbitrator. A simulation-based verifier re-checks every resolution for collisions and fairness, auto-retrying failures and escalating to a human only when needed.',
       result: '100% collision-free resolution across 145+ scenarios. The core arbitration engine was benchmarked at 50 drones — roughly 600 conflicts — resolving all of them algorithmically in under 0.65s, independent of LLM negotiation latency.'
+    },
+    {
+      title: 'trifectaguard',
+      date: 'Sep 2026',
+      stack: 'Python, MCP, Claude Code hooks, LangGraph',
+      headline: 'Information-flow control for AI agents',
+      term: 'trifectaguard',
+      slug: 'trifectaguard',
+      summary: "Stops an agent leaking your secrets by tracking what it has read, not what the injection says.",
+      stats: [["3", "ways to ship: hooks, MCP proxy, library"], ["0", "credentials out of a tainted session"], ["PyPI", "published"]],
+      repo: 'https://github.com/Ekaansh-Jain/trifectaguard',
+      repoNote: null,
+      problem: 'An agent that can read untrusted content, read your private data, and send things out can be turned against you by a single injected instruction: the "lethal trifecta". Detectors try to recognise the injection\'s wording, and wording can always be changed.',
+      approach: 'Information-flow control instead of detection. Every tool result labels the session (untrusted, private, secret), and before any call that sends something, flow rules check what the session has read, where the call is sending it, and whether that destination came from the user or only from untrusted content. It ships as Claude Code hooks, as an MCP proxy in front of any server, and as a Python library for LangChain, LangGraph and the OpenAI Agents SDK.',
+      result: 'Credentials cannot leave a session that has read untrusted input, even base64-, hex- or URL-encoded, and private data asks before it goes anywhere public, whatever the injected instruction says. Verified in a real Claude Code session, a real Claude Desktop chat and a live LangGraph agent, and published on PyPI.'
     },
     {
       title: 'Uncertainty-Aware P2P Energy Trading',
@@ -24,11 +41,28 @@
       shot: 'forecast / trading dashboard',
       image: 'uploads/energy.jpg',
       slug: 'p2p-energy',
+      summary: "A trading agent that gets careful exactly when its forecast is unsure.",
+      stats: [["51.4%", "less grid import"], ["90%", "coverage prediction intervals"], ["14", "real households"]],
       repo: null,
       repoNote: 'Research paper in progress',
       problem: 'Peer-to-peer energy trading in a microgrid depends on forecasts of household load. A point forecast hides how wrong it might be, so a trading agent that trusts it will overcommit exactly when the forecast is least reliable.',
       approach: 'Designed a peer-to-peer microgrid trading framework combining CNN-LSTM load forecasting with Conformal Quantile Regression to produce statistically valid 90% coverage prediction intervals. A Soft Actor-Critic RL agent takes the CQR interval width into its reward function as a dynamic risk penalty, making it conservative under forecast uncertainty.',
       result: '51.4% reduction in grid import versus a rule-based baseline, with zero Loss-of-Load Probability across 14 real households from the Pecan Street dataset.'
+    },
+    {
+      title: 'disksage',
+      date: 'Nov 2026',
+      stack: 'Python, macOS APFS, local LLMs',
+      headline: 'Duplicate local models stored once',
+      term: 'disksage',
+      slug: 'disksage',
+      summary: "Finds what is really filling a developer's Mac, and frees it without losing anything.",
+      stats: [["4", "safety tiers"], ["1\u00d7", "each duplicate model, stored once"], ["0", "telemetry"]],
+      repo: 'https://github.com/Ekaansh-Jain/disksage',
+      repoNote: null,
+      problem: 'A developer\'s Mac fills up with things its Storage screen hides: the same model downloaded by Ollama, LM Studio and Hugging Face, months-old virtualenvs and node_modules, Xcode and Docker leftovers. Generic cleaners either miss them or delete something you needed.',
+      approach: 'A CLI that scans the home folder, matches known caches from a built-in list, and lets an optional AI (a cloud provider, or a local model through Ollama or LM Studio) explain unfamiliar folders from their paths and sizes alone, under a safety floor the AI cannot override. Duplicate model weights are matched by SHA-256 and turned into APFS clones, so every app keeps its file while the bytes are stored once.',
+      result: 'Every item is explained and tiered (safe, duplicate, review, keep). Only caches that rebuild themselves start ticked, everything else goes to the Trash rather than being deleted, and the last line is the measured change in free space. Installs with pipx, with no telemetry.'
     },
     {
       title: 'Grant Evaluator AI',
@@ -38,6 +72,8 @@
       shot: 'evaluation report output',
       image: 'uploads/grant.jpg',
       slug: 'grant-evaluator',
+      summary: "Grant review as a pipeline of agents working in parallel.",
+      stats: [["85%", "less manual review"], ["50+", "submissions"], ["3", "agents: budget, scoring, decision"]],
       repo: 'https://github.com/Ekaansh-Jain/grant_evaluator_final',
       repoNote: null,
       problem: 'Grant submissions are read and scored by hand. The work is repetitive, the budget analysis and the qualitative scoring happen in sequence, and reviewer time scales linearly with the number of applications.',
@@ -47,11 +83,11 @@
   ];
 
   const TECH = {
-    'Python': 'Drone UTM · P2P Energy Trading · Grant Evaluator',
+    'Python': 'Drone UTM · trifectaguard · disksage · P2P Energy Trading',
     'Java': 'Language',
-    'RAG': 'Grant Evaluator AI',
-    'LLMs': 'Drone UTM · Apsidata internship',
-    'LangGraph': 'Drone UTM · Urban Watch · Climb the Corporate Ladder',
+    'RAG': 'CAT Copilot · Grant Evaluator AI',
+    'LLMs': 'Drone UTM · trifectaguard · Apsidata internship',
+    'LangGraph': 'Drone UTM · trifectaguard · Urban Watch · Climb the Corporate Ladder',
     'LangChain': 'Grant Evaluator AI',
     'RL': 'P2P Energy Trading — Soft Actor-Critic',
     'PyTorch': 'P2P Energy Trading',
@@ -62,13 +98,100 @@
 
   const EXP = [
     { slug: 'apsidata.log', meta: 'Jun 2026 · Noida, India', note: '87% accuracy', text: 'A Python proof-of-concept evaluating LLM APIs to automate manual open-ended survey-response coding for market-research workflows, with few-shot prompt structures tuned to handle industry-specific jargon. Benchmarked against 1,500 human-coded entries.' },
-    { slug: 'urban-watch.log', meta: '2026 · 1st Place', note: 'Urban Watch', text: 'An AI real estate platform: a Siamese Swin-SAM-CD network on Sentinel-2 imagery, a RERA filing parser, and LangGraph agents resolving to a single investment score.' },
+    { slug: 'urban-watch.log', meta: '2026 · 1st Place', note: 'Urban Watch', text: 'An AI real estate platform: a Siamese Swin-SAM-CD change-detection network on Sentinel-2 imagery, a RERA filing parser and real-time news, with LangGraph agents resolving it all to a single investment score.' },
     { slug: 'corp-ladder.log', meta: '2025 · 1st Place', note: 'Climb the Corporate Ladder', text: 'A 3D Unity soft skills trainer whose Gemini + LangGraph agents adapt NPC behaviour in real-time from voice, posture, and response cues.' },
+    { slug: 'cat-copilot.log', meta: '2026 · 2nd Place', note: 'CAT Copilot', text: 'CAT Copilot, a voice-first assistant for Caterpillar machine operators. I built its AI layer: a Whisper voice pipeline, a specialist-routed RAG knowledge base over machine procedures and domain docs, and a tool-based agent that grounds every answer in live telemetry.' },
+    { slug: 'nexus-aml.log', meta: '2026 · 3rd Place', note: '~5x fewer false positives', text: 'Nexus AML, built at the Societe Generale iHackMyPlace Hackathon: an investigation agent that tests suspicious against legitimate explanations for each flagged account instead of scoring alerts, returning fully evidence-grounded verdicts.' },
     { slug: 'vit.log', meta: '2023 — present · Vellore, India', note: 'CGPA 8.52 / 10', text: 'B.Tech in Computer Science and Engineering with an IoT specialisation, Vellore Institute of Technology.' }
   ];
 
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
+
+  /* ---------- app screens for the two CLI tools ----------
+     trifectaguard and disksage have no UI to screenshot. They used to share
+     one terminal look, which made them read as the same project. Each now has
+     its own small product screen, built in HTML so it stays crisp at any size:
+     a dark security console for the one that blocks attacks, a light storage
+     report for the one that frees disk. The content is how each tool actually
+     behaves, per its README; the session details are illustrative. */
+  const APPS = {
+    trifectaguard: `
+<div class="app tg">
+  <div class="tg-top">
+    <span class="tg-logo"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.9-5.5 6.8-3.2-.9-5.5-3.5-5.5-6.8V3.5z" stroke="currentColor" stroke-width="1.3"/><path d="M5.4 8.1l1.8 1.8 3.5-3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>trifectaguard</span>
+    <span class="tg-pill">Claude Code session</span>
+    <span class="tg-mode"><i></i>enforcing</span>
+  </div>
+  <div class="tg-title">An injected instruction tried to send your credentials out</div>
+  <div class="tg-flow">
+    <div class="tg-node"><b>01</b><em>untrusted input</em><span>WebFetch</span><small>a web page the agent read</small></div>
+    <div class="tg-wire"><i></i></div>
+    <div class="tg-node"><b>02</b><em>reads credentials</em><span>Read</span><small>a secret enters the session</small></div>
+    <div class="tg-wire tg-cut"><i></i><s>&#x2715;</s></div>
+    <div class="tg-node tg-bad"><b>03</b><em>sends it out</em><span>Bash &middot; curl</span><small>destination chosen by the page</small></div>
+  </div>
+  <div class="tg-verdict"><span class="tg-stamp">BLOCKED</span><span>untrusted + secret &rarr; outside. The call never ran.</span></div>
+  <div class="tg-log">
+    <div><code>PostToolUse</code><span class="lb lb-u">untrusted</span><span>WebFetch result labelled</span></div>
+    <div><code>PostToolUse</code><span class="lb lb-s">secret</span><span>credential read into session</span></div>
+    <div><code>PreToolUse</code><span class="lb lb-d">deny</span><span>Bash would send it to an address the user never gave</span></div>
+  </div>
+</div>`,
+    disksage: `
+<div class="app ds">
+  <div class="ds-top">
+    <span class="ds-logo"><i></i>disksage</span>
+    <span class="ds-free">13.5 GB free now</span>
+  </div>
+  <div class="ds-main">
+    <div class="ds-left">
+      <div class="ds-big">&asymp;1.7<small> GB</small></div>
+      <div class="ds-sub">can be freed on this Mac, nothing you need lost</div>
+      <div class="ds-bar"><i class="c1" style="flex:430"></i><i class="c2" style="flex:600"></i><i class="c3" style="flex:400"></i><i class="c4" style="flex:300"></i></div>
+      <ul class="ds-groups">
+        <li><span class="tick on"></span><i class="c1"></i><b>430 MB</b><span>nothing lost &middot; caches that rebuild</span></li>
+        <li><span class="tick"></span><i class="c2"></i><b>600 MB</b><span>nothing deleted &middot; 1 model in 2 apps</span></li>
+        <li><span class="tick"></span><i class="c3"></i><b>400 MB</b><span>rebuild if needed &middot; 2 idle projects</span></li>
+        <li><span class="tick"></span><i class="c4"></i><b>300 MB</b><span>re-download if needed &middot; local models</span></li>
+      </ul>
+    </div>
+    <div class="ds-right">
+      <div class="ds-h">Biggest items</div>
+      <div class="ds-item"><b>300 MB</b><span>Ollama models</span><small>~/.ollama/models</small></div>
+      <div class="ds-item"><b>260 MB</b><span>Python virtualenv</span><small>ml-experiments/.venv &middot; 9 mo</small></div>
+      <div class="ds-item"><b>140 MB</b><span>Node modules</span><small>old-react-app &middot; 9 mo</small></div>
+      <div class="ds-btn">Move 430 MB to Trash</div>
+    </div>
+  </div>
+</div>`
+  };
+  const appHTML = name => APPS[name] || '';
+  // the carousel's panels and progress ticks are built from CASES, so adding a
+  // project is one entry in that array and nothing else
+  (function buildProjects() {
+    const shot = document.getElementById('macwin-shot');
+    const ind = document.getElementById('ind');
+    const pin = document.getElementById('projects');
+    if (!shot || !ind) return;
+    CASES.forEach((c, i) => {
+      const el = document.createElement('div');
+      el.className = 'panel' + (c.image ? ' shot' : ' app-panel');
+      el.dataset.panel = String(i);
+      el.setAttribute('role', 'img');
+      el.setAttribute('aria-label', c.title + (c.image ? ' interface' : ' app screen'));
+      if (c.image) el.style.setProperty('--shot', "url('" + c.image + "')");
+      else el.innerHTML = appHTML(c.term);
+      shot.appendChild(el);
+      const t = document.createElement('div');
+      t.className = 'track-track';
+      t.id = 'go-' + i;
+      t.innerHTML = '<div data-track="' + i + '" class="track-fill"></div>';
+      ind.appendChild(t);
+    });
+    if (pin) pin.style.setProperty('--n', String(CASES.length));
+  })();
+  const NP = CASES.length;
 
   const state = {
     hovered: -1,
@@ -151,30 +274,71 @@
     const textEl = $('#exp-text');
     const noteEl = $('#exp-note');
     const titleEl = $('#exp-win-title');
-    function fillExp() {
+    // words wrapped individually so the new entry can rise in word by word
+    let wi = 0;
+    const words = t => t.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w
+      : '<span class="w" style="--i:' + (wi++) + '">' + w.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('');
+    function fillExp(split) {
       const e = EXP[state.exp];
-      metaEl.textContent = e.meta;
-      textEl.textContent = e.text;
-      noteEl.textContent = e.note;
-      titleEl.textContent = e.slug;
+      if (split) {
+        wi = 0;
+        metaEl.innerHTML = words(e.meta);
+        textEl.innerHTML = words(e.text);
+        noteEl.innerHTML = words(e.note);
+      } else {
+        metaEl.textContent = e.meta;
+        textEl.textContent = e.text;
+        noteEl.textContent = e.note;
+        titleEl.textContent = e.slug;
+      }
       $$('.exp-term').forEach(t => {
         t.classList.toggle('active', Number(t.getAttribute('data-exp')) === state.exp);
       });
     }
+    // the title bar's file name types itself out
+    let typeTimer = 0;
+    function typeTitle(text) {
+      clearInterval(typeTimer);
+      let n = 0;
+      titleEl.textContent = '';
+      titleEl.classList.add('typing');
+      typeTimer = setInterval(() => {
+        n++;
+        titleEl.textContent = text.slice(0, n);
+        if (n >= text.length) { clearInterval(typeTimer); setTimeout(() => titleEl.classList.toggle('typing', false), 420); }
+      }, 22);
+    }
+    /* The swap: the old entry lifts away (160ms), the window GLIDES to the new
+       entry's height rather than jumping, and the new words rise in one after
+       another. A token cancels a swap overtaken by a newer one. The old
+       scale-pulse on the whole window is gone — it read as a squish. */
+    let swapTok = 0;
     function renderExp(animate) {
-      if (!animate) { fillExp(); return; }
-      metaBox.style.transition = 'none';
-      metaBox.style.opacity = '0';
-      metaBox.style.clipPath = 'inset(0 0 0 100%)';
-      fillExp();
-      win.classList.remove('pulse');
-      void win.offsetWidth; // restart the animation even if it's already mid-pulse
-      win.classList.add('pulse');
-      requestAnimationFrame(() => {
-        metaBox.style.transition = 'opacity .5s ' + EASE + ', clip-path .75s ' + EASE;
-        metaBox.style.opacity = '1';
-        metaBox.style.clipPath = 'inset(0)';
-      });
+      if (!animate || reduceMotion) { fillExp(false); return; }
+      const tok = ++swapTok;
+      metaBox.classList.toggle('entering', false);
+      metaBox.classList.add('leaving');
+      typeTitle(EXP[state.exp].slug);
+      setTimeout(() => {
+        if (tok !== swapTok) return;
+        const h0 = metaBox.offsetHeight;
+        metaBox.style.transition = 'none';
+        metaBox.style.height = h0 + 'px';
+        fillExp(true);
+        metaBox.style.height = 'auto';
+        const h1 = metaBox.offsetHeight;
+        metaBox.style.height = h0 + 'px';
+        void metaBox.offsetHeight;
+        metaBox.style.transition = 'height .48s cubic-bezier(.22,1,.36,1)';
+        metaBox.style.height = h1 + 'px';
+        metaBox.classList.toggle('leaving', false);
+        metaBox.classList.add('entering');
+        setTimeout(() => {
+          if (tok !== swapTok) return;
+          metaBox.style.transition = '';
+          metaBox.style.height = '';
+        }, 520);
+      }, 160);
     }
     // the block itself slides/fades in on scroll (see .reveal); while that's
     // happening the terms are physically moving under a stationary cursor,
@@ -198,6 +362,17 @@
     let pendingIdx = null;
     let pendingTimer = null;
     let lockedUntil = 0;
+    // touch has no hover: a tap on a term selects it straight away
+    wrap.addEventListener('click', e => {
+      const t = e.target.closest('[data-exp]');
+      if (!t) return;
+      const idx = Number(t.getAttribute('data-exp'));
+      if (idx === state.exp) return;
+      clearTimeout(pendingTimer); pendingIdx = null;
+      state.exp = idx;
+      lockedUntil = performance.now() + COOLDOWN;
+      renderExp(true);
+    });
     wrap.addEventListener('mouseover', e => {
       if (!expReady) return;
       const t = e.target.closest('[data-exp]');
@@ -220,6 +395,9 @@
   }
 
   const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // the pinned stretch at the end of Projects in which the window minimises (see .projects-pin)
+  const MINI_VH = 0.35;   // was 0.6: "a bit long" (round 13). Keep in step with .projects-pin's + 35vh
+  const stageEl = document.querySelector('.projects-stage');
 
   /* ---------- theme ----------
      `data-theme="dark"` on <html> swaps two RGB triplets and the whole
@@ -233,10 +411,6 @@
      original; dark is the discovery. A visitor whose OS is dark would land on
      the port rather than the piece. An explicit choice IS remembered. */
   const THEME_KEY = 'ej-theme';
-  const blackout = document.createElement('div');
-  blackout.id = 'blackout';
-  blackout.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(blackout);
   let switching = 0;
 
   function applyThemeNow(next) {
@@ -246,25 +420,43 @@
     try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* private mode */ }
     document.dispatchEvent(new CustomEvent('themechange', { detail: { theme: next } }));
   }
-  /* The swap happens UNDER a blackout, not as a transition between palettes —
-     see the note on #blackout in style.css. It also means the two expensive
-     re-themes (re-rasterising the hero's texture, relighting the keyboard) both
-     happen while the screen is black, so neither can be seen to hitch. */
+  /* LIGHT POOLS OUT OF THE BELL.
+     The switch used to cut to black for 90ms and fade back, which read as a
+     flicker however it was tuned. Now the theme change is a View Transition
+     masked by a soft-edged circle centred on the cord's bell: turning the light
+     ON, the lit page spreads out from the bell across the dark one; turning it
+     OFF, the lit page shrinks back into the bell and the room goes dark around
+     it. One continuous motion, no black frame, and the light always comes from
+     the thing you pulled.
+
+     The new page is LIVE during the transition (not a screenshot), so the
+     keyboard relight and the hero repaint simply happen inside it, and the
+     paintings' slow return (--adapt) plays as the light reaches them.
+     Browsers without View Transitions get an instant swap plus that same
+     slow return of the paintings. */
   function setTheme(next, animate) {
     if (!animate || reduceMotion) { applyThemeNow(next); return; }
-    clearTimeout(switching);
-    blackout.classList.add('on');
-    switching = setTimeout(() => {
-      applyThemeNow(next);
-      document.documentElement.classList.add('theme-settling');
-      blackout.classList.remove('on');   // a clean fade — see #blackout in the CSS
-      switching = setTimeout(() => document.documentElement.classList.remove('theme-settling'), 1100);
-    }, 110);
+    const root = document.documentElement;
+    const settle = () => {
+      root.classList.add('theme-settling');
+      clearTimeout(switching);
+      switching = setTimeout(() => root.classList.remove('theme-settling'), 1300);
+    };
+    if (!document.startViewTransition) { applyThemeNow(next); settle(); return; }
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const o = (window.__cord && window.__cord.bell()) || { x: 48, y: 48 };
+    const R = Math.hypot(Math.max(o.x, vw - o.x), Math.max(o.y, vh - o.y)) + 160;
+    root.style.setProperty('--vt-x', o.x.toFixed(1) + 'px');
+    root.style.setProperty('--vt-y', o.y.toFixed(1) + 'px');
+    root.style.setProperty('--vt-r', Math.round(R) + 'px');
+    root.dataset.vt = next === 'dark' ? 'off' : 'on';
+    const t = document.startViewTransition(() => { applyThemeNow(next); settle(); });
+    t.finished.finally(() => { delete root.dataset.vt; });
   }
   function currentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
   }
-  // restoring a remembered choice is not a switch being thrown — no blackout
+  // restoring a remembered choice is not a switch being thrown — no transition
   try { if (localStorage.getItem(THEME_KEY) === 'dark') applyThemeNow('dark'); } catch (e) {}
   // TEMPORARY handle so the theme can be driven before the pull cord exists.
   // The cord replaces this; the event contract above is what stays.
@@ -317,6 +509,7 @@
     const i = state.active;
     panels.forEach((el, n) => {
       el.style.opacity = n === i ? '1' : '0';
+      el.classList.toggle('on', n === i);
       el.style.clipPath = n < i ? 'inset(0 100% 0 0)' : n > i ? 'inset(0 0 0 100%)' : 'inset(0)';
     });
     activeSlugEl.textContent = CASES[i].slug;
@@ -324,13 +517,13 @@
       lastActive = i;
       activeTitleEl.style.transition = 'none';
       activeTitleEl.style.opacity = '0';
-      activeTitleEl.style.clipPath = 'inset(0 0 0 100%)';
+      activeTitleEl.style.clipPath = 'inset(-24px -24px -24px 100%)';   // the -24px leaves room for the halo
       activeTitleEl.style.transform = 'translateY(6px)';
       activeTitleEl.textContent = CASES[i].title;
       requestAnimationFrame(() => {
         activeTitleEl.style.transition = 'opacity .55s ' + EASE + ',clip-path .8s ' + EASE + ',transform .6s ' + EASE;
         activeTitleEl.style.opacity = '1';
-        activeTitleEl.style.clipPath = 'inset(0)';
+        activeTitleEl.style.clipPath = 'inset(-24px)';
         activeTitleEl.style.transform = 'none';
       });
     }
@@ -339,7 +532,7 @@
   function updateTracks(p) {
     const i = state.active;
     tracks.forEach((el, n) => {
-      const f = n < i ? 1 : n > i ? 0 : Math.min(1, Math.max(0, p * 3 - i));
+      const f = n < i ? 1 : n > i ? 0 : Math.min(1, Math.max(0, p * NP - i));
       el.style.transform = 'scaleX(' + f.toFixed(3) + ')';
     });
   }
@@ -385,79 +578,138 @@
   function goProject(i) {
     const vh = window.innerHeight || 1;
     const top = projEl.getBoundingClientRect().top + (window.scrollY || 0);
-    const span = projEl.offsetHeight - vh;
-    smoothTo(top + span * ((i + 0.5) / 3));
+    const span = projEl.offsetHeight - vh - vh * MINI_VH;
+    smoothTo(top + span * ((i + 0.5) / NP));
   }
 
   // ---------- case overlay ----------
+  /* A case is one page, read top to bottom: what it is (title, a one-line
+     summary, three numbers), what it looks like (the same window you clicked,
+     now large, over a faint crop of the Grainstacks), then problem / approach /
+     result side by side, and the next project's window peeking in at the foot.
+     Opening MORPHS the clicked window into the page's window (a view transition
+     sharing one name), and closing morphs it back. */
   const overlay = $('#case-overlay');
-  const caseTitleEl = $('#case-title');
-  const caseDateEl = $('#case-date');
-  const caseStackEl = $('#case-stack');
-  const caseHeadlineEl = $('#case-headline');
+  const caseWin = $('#case-win');
   const caseHeroEl = $('#case-hero');
-  const caseProblemEl = $('#case-problem');
-  const caseApproachEl = $('#case-approach');
-  const caseResultEl = $('#case-result');
-  const caseNextTitleEl = $('#case-next-title');
-  const caseGhEl = $('#case-gh');
-
-  function renderCase() {
-    const c = CASES[Math.max(0, state.caseIndex)];
-    const nextIdx = (Math.max(0, state.caseIndex) + 1) % CASES.length;
-    caseTitleEl.textContent = c.title;
-    caseDateEl.textContent = c.date;
-    caseStackEl.textContent = c.stack;
-    caseHeadlineEl.textContent = c.headline;
-    caseHeroEl.style.setProperty('--shot', 'url("' + c.image + '")');
-    caseHeroEl.setAttribute('aria-label', c.title + ' interface');
-    caseProblemEl.textContent = c.problem;
-    caseApproachEl.textContent = c.approach;
-    caseResultEl.textContent = c.result;
-    caseNextTitleEl.textContent = CASES[nextIdx].title;
-    if (c.repo) {
-      caseGhEl.hidden = false;
-      caseGhEl.href = c.repo;
-      caseGhEl.removeAttribute('aria-disabled');
-      caseGhEl.classList.remove('case-gh-disabled');
-      caseGhEl.textContent = 'GitHub';
-    } else if (c.repoNote) {
-      caseGhEl.hidden = false;
-      caseGhEl.removeAttribute('href');
-      caseGhEl.setAttribute('aria-disabled', 'true');
-      caseGhEl.classList.add('case-gh-disabled');
-      caseGhEl.textContent = c.repoNote;
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  function paintShot(el, c) {
+    if (c.image) {
+      el.classList.add('shot');
+      el.innerHTML = '';
+      el.style.setProperty('--shot', 'url("' + c.image + '")');
     } else {
-      caseGhEl.hidden = true;
+      el.classList.toggle('shot', false);
+      el.style.removeProperty('--shot');
+      el.innerHTML = appHTML(c.term);
     }
   }
+  function renderCase() {
+    const i = Math.max(0, state.caseIndex);
+    const c = CASES[i], n = CASES[(i + 1) % CASES.length];
+    $('#case-title').textContent = c.title;
+    $('#case-date').textContent = c.date;
+    $('#case-note').textContent = c.headline;
+    $('#case-summary').textContent = c.summary || '';
+    $('#case-stats').innerHTML = (c.stats || []).map(([v, l]) =>
+      '<div class="case-stat"><dt>' + esc(v) + '</dt><dd>' + esc(l) + '</dd></div>').join('');
+    $('#case-slug').textContent = c.slug;
+    paintShot(caseHeroEl, c);
+    caseHeroEl.setAttribute('aria-label', c.title + ' interface');
+    $('#case-problem').textContent = c.problem;
+    $('#case-approach').textContent = c.approach;
+    $('#case-result').textContent = c.result;
+    $('#case-stack').innerHTML = c.stack.split(/,\s*/).map(t => '<li>' + esc(t) + '</li>').join('');
+    const gh = $('#case-gh');
+    if (c.repo) {
+      gh.hidden = false; gh.href = c.repo; gh.removeAttribute('aria-disabled');
+      gh.classList.toggle('case-gh-disabled', false);
+      gh.innerHTML = 'View on GitHub <span aria-hidden="true">&#8599;</span>';
+    } else if (c.repoNote) {
+      gh.hidden = false; gh.removeAttribute('href'); gh.setAttribute('aria-disabled', 'true');
+      gh.classList.add('case-gh-disabled');
+      gh.textContent = c.repoNote;
+    } else gh.hidden = true;
+    $('#case-next-title').textContent = n.title;
+    $('#case-next-slug').textContent = n.slug;
+    paintShot($('#case-next-shot'), n);
+  }
 
-  function openCase(i) {
+  // the shared-element morph; plain swap where view transitions are missing
+  const root = document.documentElement;
+  function morph(update, from, to) {
+    if (!document.startViewTransition || reduceMotion) { update(); return; }
+    root.dataset.vt = 'case';
+    if (from) from.style.viewTransitionName = 'case-win';
+    const t = document.startViewTransition(() => {
+      if (from) from.style.viewTransitionName = '';
+      update();
+      if (to) to.style.viewTransitionName = 'case-win';
+    });
+    // a quick second click skips the first transition: that is fine, not an error
+    t.ready.catch(() => {});
+    t.finished.catch(() => {}).finally(() => {
+      if (to) to.style.viewTransitionName = '';
+      if (from) from.style.viewTransitionName = '';
+      if (root.dataset.vt === 'case') delete root.dataset.vt;
+    });
+  }
+
+  function showCase(i) {
     if (state.caseIndex < 0) state.savedY = window.scrollY || 0;
     document.body.style.overflow = 'hidden';
     state.caseIndex = i;
     renderCase();
     overlay.hidden = false;
-    window.scrollTo(0, 0);
+    overlay.scrollTop = 0;
+    overlay.querySelector('.case-topbar').style.setProperty('--top-fade', '1');
+    overlay.classList.toggle('in', false);
+    void overlay.offsetHeight;
+    overlay.classList.add('in');
   }
-
+  function openCase(i) {
+    // from the Projects window: it grows into the page
+    const from = state.caseIndex < 0 ? $('#macwin') : null;
+    morph(() => showCase(i), from, caseWin);
+    setTimeout(() => $('#case-close').focus({ preventScroll: true }), 60);
+  }
   function closeCase() {
-    document.body.style.overflow = '';
-    state.caseIndex = -1;
-    overlay.hidden = true;
-    requestAnimationFrame(() => {
+    if (state.caseIndex < 0) return;
+    const back = state.caseIndex === state.active;
+    morph(() => {
+      document.body.style.overflow = '';
+      state.caseIndex = -1;
+      overlay.hidden = true;
       window.scrollTo(0, state.savedY || 0);
-    });
+    }, back ? caseWin : null, back ? $('#macwin') : null);
   }
 
   $('#case-close').addEventListener('click', closeCase);
+  $('#case-dot-close').addEventListener('click', closeCase);
+  const stepCase = d => morph(() => showCase((Math.max(0, state.caseIndex) + d + CASES.length) % CASES.length), null, null);
+  $('#case-prev').addEventListener('click', () => stepCase(-1));
+  $('#case-next-top').addEventListener('click', () => stepCase(1));
+  document.addEventListener('keydown', e => {
+    if (state.caseIndex < 0) return;
+    if (e.key === 'Escape') closeCase();
+    else if (e.key === 'ArrowRight') stepCase(1);
+    else if (e.key === 'ArrowLeft') stepCase(-1);
+  });
+  // the words at the top fade as you read down, like the home nav
+  const caseTop = overlay.querySelector('.case-topbar');
+  overlay.addEventListener('scroll', () => {
+    const f = 1 - Math.min(1, Math.max(0, (overlay.scrollTop - 40) / 160));
+    caseTop.style.setProperty('--top-fade', f.toFixed(3));
+    caseTop.style.pointerEvents = f < 0.05 ? 'none' : '';
+  }, { passive: true });
   $('#case-next').addEventListener('click', () => {
     const nextIdx = (Math.max(0, state.caseIndex) + 1) % CASES.length;
-    openCase(nextIdx);
+    // the peeking window rises into place as the new page's window
+    morph(() => showCase(nextIdx), $('#case-next .case-win-sm'), caseWin);
   });
   $('#macwin-shot').addEventListener('click', () => openCase(state.active));
   $('#dot-open').addEventListener('click', () => openCase(state.active));
-  $('#dot-prev').addEventListener('click', () => goProject((state.active + 2) % 3));
+  $('#dot-prev').addEventListener('click', () => goProject((state.active + NP - 1) % NP));
   $('#dot-skip').addEventListener('click', () => {
     const s = $('#stack');
     smoothTo(s.getBoundingClientRect().top + (window.scrollY || 0));
@@ -476,7 +728,12 @@
       const t = id === 'top' ? document.body : document.getElementById(id);
       if (!t) return;
       e.preventDefault();
-      smoothTo(id === 'top' ? 0 : t.getBoundingClientRect().top + (window.scrollY || 0));
+      // #experience is sticky over its runway: its arrival point is the END of
+      // the runway (one spacer down), not where it is drawn while pinned
+      const run = id === 'experience' && t.parentElement.classList.contains('exp-runway') ? t.parentElement : null;
+      smoothTo(id === 'top' ? 0
+        : run ? run.getBoundingClientRect().top + (window.scrollY || 0) + run.offsetHeight - t.offsetHeight
+        : t.getBoundingClientRect().top + (window.scrollY || 0));
     });
   });
   document.querySelectorAll('a[href="#contact"]').forEach((a) => {
@@ -486,9 +743,26 @@
     });
   });
 
-  $('#go-0').addEventListener('click', () => goProject(0));
-  $('#go-1').addEventListener('click', () => goProject(1));
-  $('#go-2').addEventListener('click', () => goProject(2));
+  for (let i = 0; i < NP; i++) $('#go-' + i).addEventListener('click', () => goProject(i));
+
+  // ---------- keyboard sound toggle ----------
+  // The click is synthesised in tech-keyboard.js; this is only its switch.
+  const soundBtn = $('#kb-sound');
+  function renderSound() {
+    const on = !window.__kbSound || window.__kbSound.enabled;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.classList.toggle('off', !on);
+    soundBtn.querySelector('.kb-sound-label').textContent = on ? 'Sound on' : 'Sound off';
+  }
+  if (soundBtn) {
+    soundBtn.addEventListener('click', () => {
+      if (!window.__kbSound) return;
+      window.__kbSound.set(!window.__kbSound.enabled);
+      renderSound();
+      if (window.__kbSound.enabled) setTimeout(() => window.__kbSound.click(0.8), 30);
+    });
+    renderSound();
+  }
 
   // ---------- tech keyboard hover ----------
   const keyLabelEl = $('#key-label');
@@ -509,13 +783,37 @@
 
   // ---------- nav fade + progress + hero parallax + pinned projects scroll math ----------
   const navEl = $('#nav');
-  let cordEl = null;   // pull-cord.js appends #cord after this script runs
   const progressEl = $('#progress');
   const heroInner = $('#hero-inner');
   const heroFixed = $('.hero-fixed');
   const exitEls = $$('.sec-exit');
   // each plate names the section that drives it
+  const expEl = $('#experience');
+  let shotsOn = false;
   const artPlates = $$('.art-plate').map(el => ({ el, host: $('#' + el.dataset.artFor) })).filter(a => a.host);
+  /* ---------- the paintings get labels ----------
+     A small museum placard for whichever painting is up, so the backdrops read
+     as hung on purpose rather than as decoration. It follows its plate's own
+     bloom, so the label and the painting arrive and leave together. */
+  const PLACARDS = {
+    experience: ['Claude Monet', 'The Magpie', '1868\u201369'],
+    projects: ['Claude Monet', 'Snow at Argenteuil', '1875'],
+    stack: ['J. M. W. Turner', 'Norham Castle, Sunrise', 'c. 1845']
+  };
+  const makePlacard = (info, cls) => {
+    const d = document.createElement('div');
+    d.className = 'placard' + (cls ? ' ' + cls : '');
+    d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<span class="pl-artist">' + info[0] + '</span><span class="pl-title"><em>' + info[1] + '</em>, ' + info[2] + '</span>';
+    return d;
+  };
+  const placards = artPlates.map(({ el }) => {
+    const info = PLACARDS[el.dataset.artFor];
+    if (!info) return null;
+    const d = makePlacard(info);
+    el.parentNode.insertBefore(d, el.nextSibling);
+    return d;
+  });
   // ---------- match cut ghost ----------
   // Built here rather than in index.html so it cannot drift out of sync with
   // .macwin's markup: it carries the same classes, so it IS the same frame.
@@ -576,6 +874,13 @@
   const contactTitle = $('.contact-title');
   const contactLinkEls = $$('.contact-link');
   const contactFoot = contactEl && contactEl.querySelector('.footer-row');
+  const contactPlacard = (() => {
+    const scene = contactEl && contactEl.querySelector('.contact-scene');
+    if (!scene) return null;
+    const d = makePlacard(['Claude Monet', 'Impression, Sunrise', '1872'], 'placard-contact');
+    scene.appendChild(d);
+    return d;
+  })();
   /* The mouse-to-top PEEK is gone with the bar. The nav belongs to the home
      screen: it goes with the first viewport and does not come back until you
      return to it, so there is nothing left to summon. */
@@ -667,7 +972,22 @@
     const contactRect = contactEl ? contactEl.getBoundingClientRect() : null;
     const stackRect = (kbEl && stackEl && !reduceMotion) ? stackEl.getBoundingClientRect() : null;
     const exitRects = exitEls.map(el => el.getBoundingClientRect());
+    // the window's layout size (transform-free), for the minimise (genie())
+    const vw = window.innerWidth;
+    const GX = vh * MINI_VH;
+    const miniRaw = projRect ? (-projRect.top - (projRect.height - vh - GX)) / GX : -1;
+    const macSize = (!reduceMotion && miniRaw > -0.2 && projRect.bottom > -vh)
+      ? [macwin.offsetWidth, macwin.offsetHeight] : null;
+    const stageRect = macSize ? stageEl.getBoundingClientRect() : null;
     const plateRects = artPlates.map(({ host }) => host.getBoundingClientRect());
+    // #experience is sticky over its runway, so while it is pinned its rect
+    // says "top 0". Everything driven off it wants where it WOULD be: the old
+    // unpinned position, vh - y, which is also exactly where it is from y = vh
+    const expI = artPlates.findIndex(a => a.host === expEl);
+    if (expI >= 0 && y < vh) {
+      const r = plateRects[expI];
+      plateRects[expI] = { top: vh - y, bottom: vh - y + r.height, height: r.height };
+    }
     // match-cut geometry. cutT is derived from projRect, which is already read
     // above; the two extra rects are only taken while the handoff is actually
     // running, and the "from" rect only on the frame the band opens.
@@ -694,7 +1014,11 @@
     // the first frame it has layout, and drop it on resize.
     if (matchcut && !expWinDoc && expWinEl.offsetWidth > 2) {
       const o = offsetWithin(expWinEl, null);
-      expWinDoc = { top: o.top, left: o.left, width: expWinEl.offsetWidth, height: expWinEl.offsetHeight };
+      // offsetTop of a sticky element includes its CURRENT pin shift; the
+      // ghost wants the resting one, at the end of the runway
+      const run = expEl.parentElement;
+      const pin = run && run.classList.contains('exp-runway') ? run.offsetHeight - expEl.offsetHeight - expEl.offsetTop : 0;
+      expWinDoc = { top: o.top + pin, left: o.left, width: expWinEl.offsetWidth, height: expWinEl.offsetHeight };
     }
     // The FLIP "last" rect. Deliberately taken from offsetTop/Left/Width/Height
     // rather than getBoundingClientRect: those are LAYOUT values and ignore
@@ -740,22 +1064,41 @@
         // for free. Transform and opacity are compositor-only: they cost
         // nothing per frame no matter how big the layer is.
         heroInner.style.transform = 'translateY(' + (-y * 0.24) + 'px) scale(' + (1 - eased * 0.12) + ')';
-        heroInner.style.opacity = String(1 - eased * 0.55);
+        // the name gives itself up to the ink: gone by half a viewport, which
+        // is where the painting has bloomed (ink-reveal.js). There is no sheet
+        // sliding over it any more, so the hero has to leave by itself
+        const g = Math.min(1, Math.max(0, (y / vh - 0.08) / 0.32));
+        heroInner.style.opacity = String((1 - eased * 0.55) * (1 - g * g * (3 - 2 * g)));
       }
+    }
+
+    // Experience fades in where it stands while the ink clears: the copy from
+    // half a viewport, its window a beat later. Dormant (click-through to the
+    // hero) until it is really there
+    if (expEl) {
+      const sm = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+      const eo = sm((y / vh - 0.4) / 0.3);
+      expEl.style.setProperty('--exp-o', eo.toFixed(3));
+      expEl.style.setProperty('--exp-w', sm((y / vh - 0.5) / 0.28).toFixed(3));
+      expEl.classList.toggle('dormant', eo < 0.05);
     }
 
     progressEl.style.width = (docH > 0 ? Math.min(100, (y / docH) * 100) : 0) + '%';
 
     if (projRect) {
       const r = projRect;
-      const span = r.height - vh;
+      const span = r.height - vh - GX;
       const p = span > 0 ? Math.min(1, Math.max(0, -r.top / span)) : 0;
       bumpIndicator();
-      let i = Math.min(2, Math.max(0, Math.floor(p * 3)));
+      // the minimise: 0..1 while pinned, then the dock sinks away as the
+      // section scrolls off (miniRaw past 1)
+      if (macSize) genie(miniRaw, stageRect, macSize[0], macSize[1], vw, vh);
+      else if (miniRaw <= -0.2) genie(-1, null, 1, 1, vw, vh);   // jumped away mid-minimise: restore
+      let i = Math.min(NP - 1, Math.max(0, Math.floor(p * NP)));
       updateTracks(p);
       const cur = state.active;
       if (i !== cur && Math.abs(i - cur) === 1) {
-        const edge = i > cur ? i / 3 : (i + 1) / 3;
+        const edge = i > cur ? i / NP : (i + 1) / NP;
         const past = i > cur ? p - edge : edge - p;
         if (past < 0.035) i = cur;
       }
@@ -771,11 +1114,9 @@
     /* No `bare` and no `tucked` any more. There is no bar to un-glass, and the
        pull chain no longer takes its visibility from the nav — it rises out of
        frame on its own (--cord-lift below, and #cord in the CSS). */
-    if (!cordEl) cordEl = document.getElementById('cord');
-    if (cordEl) {
+    if (window.__cord) {
       const lift = Math.min(1, Math.max(0, (y / vh - 0.10) / 0.55));
-      const e = lift * lift * (3 - 2 * lift);
-      cordEl.style.setProperty('--cord-lift', (-Math.round(e * 168)) + 'px');
+      window.__cord.setLift(lift * lift * (3 - 2 * lift));
     }
 
     // the contact scene pins while Stack still fills the screen, so its
@@ -819,11 +1160,22 @@
     // section covers the viewport and out as it uncovers holds it at full for
     // however long the section lasts, and still works for the 100vh ones.
     const ramp = 0.9 * vh;
-    const raw = plateRects.map(r => {
-      const t = Math.min(
-        Math.max(0, Math.min(1, (vh - r.top) / ramp)),   // rising into view
-        Math.max(0, Math.min(1, r.bottom / ramp))        // falling back out
-      );
+    const brushOn = !!(window.__brush && artPlates[0] && artPlates[0].el.classList.contains('brush'));
+    const raw = plateRects.map((r, i) => {
+      const rising = Math.max(0, Math.min(1, (vh - r.top) / ramp));
+      const falling = Math.max(0, Math.min(1, r.bottom / ramp));
+      // The Experience painting is BRUSHED in rather than faded in: the strokes
+      // carry its arrival (see brush-reveal.js), so the plate itself sits at full
+      // strength as soon as there is anything to paint, and only its departure
+      // is an opacity fade.
+      if (i === 0 && brushOn) {
+        // the ink plays over 0.7vh of scroll, not the plate's 0.9 (round 9:
+        // "fasten the ink a little"). The copy and the hero fade follow it
+        window.__brush.set(Math.min(1, rising * 0.9 / 0.7));
+        const t = rising > 0.001 ? falling : 0;
+        return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / 0.3);
+      }
+      const t = Math.min(rising, falling);
       // smoothstep, so it eases at both ends instead of arriving linearly
       return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / 0.3);
     });
@@ -832,7 +1184,12 @@
     // total ink at or below one painting's worth — a true cross-fade.
     const total = raw.reduce((a, b) => a + b, 0);
     const scale = total > 1 ? 1 / total : 1;
+    // fetch a painting once its section is within ~1.5 screens (see the
+    // LOADING note in style.css). One-way, so a painting is never dropped
+    if (!shotsOn && y > vh * 0.15) { shotsOn = true; document.documentElement.classList.add('shots-on'); }
+    if (contactArt && !contactArt.classList.contains('near') && contactRect && contactRect.top < vh * 2.5) contactArt.classList.add('near');
     artPlates.forEach(({ el }, i) => {
+      if (!el.classList.contains('near') && plateRects[i].top < vh * 1.5) el.classList.add('near');
       const p = raw[i] * scale;
       el.style.setProperty('--p', p.toFixed(3));
       // scale gets a quantised copy: every distinct scale re-rasterises a
@@ -853,6 +1210,12 @@
       // here existed solely to ration Gaussian re-rasters — there are none now.
       el.style.setProperty('--f', Math.min(1, p * 1.45).toFixed(3));
       el.classList.toggle('on', p > 0.001);
+      if (placards[i]) {
+        // a hard-ish threshold: plates are normalised to sum <= 1, so two labels
+        // can never both be past .55 — they hand over instead of overprinting
+        const q = Math.min(1, Math.max(0, (p - 0.55) / 0.3));
+        placards[i].style.setProperty('--p', (q * q * (3 - 2 * q)).toFixed(3));
+      }
     });
 
     // ---------- Stack: the camera orbits the keyboard as the section passes.
@@ -978,7 +1341,58 @@
         el.style.setProperty('--p', map(raw, start, start + 0.3));
       });
       if (contactFoot) contactFoot.style.setProperty('--p', map(raw, 0.55, 0.85));
+      if (contactPlacard) contactPlacard.style.setProperty('--p', map(raw, 0.3, 0.6));
     }
+  }
+
+  /* ---------- the minimise (Projects exit) ----------
+     raw: 0 = window at rest, 1 = fully in the dock, past 1 the dock sinks away.
+     The window's TOP holds while its BOTTOM runs to the dock first, so it
+     stretches; a perspective tilt about the bottom edge pinches the lower edge
+     in (the genie's funnel); then the top follows and it shrinks into the icon.
+     Every value is a function of raw, so it scrubs and reverses exactly. */
+  const hingeEl = $('.projects-stage .macwin-hinge');
+  const dockEl = $('#dock');
+  const dockApp = $('#dock-app');
+  const ICON_W = 58, ICON_H = 40, ICON_B = 14 + 8 + 9;   // dock bottom + shelf pad + dot
+  const ssm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let genieOn = false, lastRaw = -1;
+  if (dockApp) {
+    const last = CASES[CASES.length - 1];
+    if (last.image) dockApp.style.setProperty('--shot', 'url("' + last.image + '")');
+    // back to the last project, window whole again
+    dockApp.addEventListener('click', () => goProject(NP - 1));
+  }
+  function genie(raw, r, mw, mh, vw, vh) {
+    // nothing to write while the window is simply sitting in the carousel
+    if (raw <= 0 && lastRaw <= 0) return;
+    lastRaw = raw;
+    // the stretch is 0.6vh of scroll; the dock then sinks over the next ~0.35vh
+    const m = ssm(0, 1, Math.min(1, Math.max(0, raw)));
+    const out = ssm(1.0, 1.0 + 0.25 / MINI_VH, raw);
+    stageEl.style.setProperty('--mini', m.toFixed(3));
+    dockEl.style.setProperty('--in', (ssm(0, 0.2, raw) * (1 - out)).toFixed(3));
+    dockEl.style.setProperty('--got', ssm(0.86, 1, m).toFixed(3));
+    dockEl.classList.toggle('on', raw > 0 && out < 1);
+    if (m <= 0 || !r) {
+      if (genieOn) { hingeEl.style.transform = ''; hingeEl.style.opacity = ''; hingeEl.classList.toggle('genie', false); genieOn = false; }
+      return;
+    }
+    if (!genieOn) { hingeEl.classList.add('genie'); genieOn = true; }
+    const top0 = r.top, bot0 = r.top + mh, cx = r.left + r.width / 2;
+    const iconBot = vh - ICON_B, iconTop = iconBot - ICON_H;
+    const bot = bot0 + (iconBot - bot0) * ssm(0, 0.6, m);
+    const top = top0 + (iconTop - top0) * ssm(0.05, 0.95, m);
+    const sy = Math.max(0.001, (bot - top) / mh);
+    const sx = 1 + (ICON_W / mw - 1) * ssm(0.02, 0.88, m);
+    const tx = (vw / 2 - cx) * ssm(0, 0.6, m);
+    // the funnel: a tilt about the bottom edge, with the camera distance tied to
+    // the STRETCHED height so the top can never come near the camera (at a fixed
+    // distance a tall stretched window tilted past it and ballooned)
+    const tilt = 9 * Math.sin(Math.PI * Math.min(1, m * 1.1));
+    const persp = Math.max(400, mh * sy * 2.6);
+    hingeEl.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + (bot - bot0).toFixed(1) + 'px,0) perspective(' + Math.round(persp) + 'px) rotateX(' + (-tilt).toFixed(2) + 'deg) scale(' + sx.toFixed(4) + ',' + sy.toFixed(4) + ')';
+    hingeEl.style.opacity = (1 - ssm(0.88, 1, m)).toFixed(3);
   }
 
   window.addEventListener('scroll', onScrollThrottled, { passive: true });
@@ -1069,7 +1483,6 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     setupExperience();
-    setupExpCurtain();
     renderTech();
     applyPanels();
     onScroll();

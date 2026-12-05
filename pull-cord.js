@@ -1,34 +1,29 @@
-/* A pull chain for the light.
+/* A pull cord for the light.
 
    Verlet chain, not a spring on a pivot. A single-pivot pendulum reads as a
    windscreen wiper; a chain of point masses with distance constraints whips and
    articulates, and that is the whole difference between "cool" and "cheap".
-   Rendered as BEADS rather than a smooth stroke, for the same reason: beads
-   articulate when the chain swings, so there is something to read the motion
-   against.
+   It is DRAWN as a braided cotton cord ending in a small ceramic bell — see the
+   note above draw(). Earlier versions were a bead chain, then a link chain;
+   both read as shiny, because small rounded parts catch light in points.
 
    Anchored off the top edge of the viewport. You never see the lamp — the cord
    just enters from above, which implies a room without anyone having to draw
-   one, and dodges designing a fixture that has to hold its own next to that
-   typography.
+   one. As you leave the hero it REELS IN (see LIFT), leaving the bell.
 
    COST. Every rule this page has learned applies:
-     - the rAF loop runs only while the chain is GRABBED or still has energy,
-       and parks itself the moment it settles. There is no idle loop. Continuous
-       idle sway was the obvious way to make it discoverable and was rejected
-       for exactly that reason — discoverability is event-driven instead (a
-       nudge when the cursor passes, one sway on a first visit).
-     - it never runs during a scroll gesture: instead of animating its length,
-       the cord simply fades with the nav, so scrolling costs it nothing.
+     - the rAF loop runs only while the cord is GRABBED or still has energy,
+       and parks itself the moment it settles. There is no idle loop.
+     - the reel-in moves one anchor point; a 16-node chain and one 2D stroke
+       on a 156px-wide canvas is nothing, even mid-scroll.
      - the canvas is sized to the cord's own box, not the viewport.  */
 (() => {
   const N = 16;              // point masses
   const LEN = 196;           // natural length, px
   const GRAV = 0.62;
-  const DAMP = 0.982;        // velocity retained per step — the settle rate
-  const PASSES = 4;          // constraint relaxation
+  const DAMP = 0.975;        // velocity retained per step — the settle rate
+  const PASSES = 14;         // constraint relaxation: high, so the cord is firm, not elastic
   const PULL = 92;           // extension past rest that commits, px
-  const BEAD = 3.1;   // reads as a chain rather than a dotted line
   const PAD = 78;            // half-width of the canvas: the swing envelope
 
   const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -45,7 +40,7 @@
   const label = () => (isDark() ? 'Turn the light on' : 'Turn the light off');
   btn.setAttribute('aria-label', label());
 
-  let dpr = 1, W = PAD * 2, H = LEN + 90;
+  let dpr = 1, W = PAD * 2, H = LEN + 130;
   // node state: verlet keeps position and PREVIOUS position; velocity is implied
   const px = new Float32Array(N), py = new Float32Array(N);
   const ox = new Float32Array(N), oy = new Float32Array(N);
@@ -53,6 +48,19 @@
   let grabbed = false, grabId = -1;
   let running = false, raf = 0;
   let armed = false;   // pulled past the threshold this gesture
+  // the tag's own swing: a damped angle that CHASES the last link's angle
+  // rather than being welded to it, so the painting lags and settles after
+  // the chain does — the difference between a hung object and a rigid stick
+  let tagA = 0, tagV = 0;
+  /* THE CORD REELS IN. As you leave the hero the anchor is drawn up past the top
+     edge, so the cord winds away into the ceiling and only the bell is left
+     hanging. It is the anchor that moves, not the canvas, so the cord lags and
+     bobs as it is reeled like a real one would — and the physics already in
+     place does all of it. LIFT leaves just a few px of cord above the bell, so the bell sits
+     right under the top edge, clear of each section's label. */
+  const LIFT = LEN - 8;
+  let lift = 0;          // px the anchor is currently raised
+  const small = window.matchMedia ? window.matchMedia('(max-width: 640px)') : null;
 
   function layout() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -62,7 +70,7 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   function reset() {
-    for (let i = 0; i < N; i++) { px[i] = ox[i] = W / 2; py[i] = oy[i] = i * rest; }
+    for (let i = 0; i < N; i++) { px[i] = ox[i] = W / 2; py[i] = oy[i] = i * rest - lift; }
   }
 
   function step() {
@@ -71,7 +79,7 @@
       ox[i] = px[i]; oy[i] = py[i];
       px[i] += vx; py[i] += vy + GRAV;
     }
-    px[0] = W / 2; py[0] = 0; ox[0] = px[0]; oy[0] = py[0];
+    px[0] = W / 2; py[0] = -lift; ox[0] = px[0]; oy[0] = py[0];
     for (let p = 0; p < PASSES; p++) {
       for (let i = 0; i < N - 1; i++) {
         const dx = px[i + 1] - px[i], dy = py[i + 1] - py[i];
@@ -84,76 +92,147 @@
         else { px[i + 1] -= mx * 2; py[i + 1] -= my * 2; }
         if (!(grabbed && i + 1 === N - 1)) { px[i + 1] -= mx; py[i + 1] -= my; }
       }
-      px[0] = W / 2; py[0] = 0;
+      px[0] = W / 2; py[0] = -lift;
     }
+    const want = Math.atan2(px[N - 1] - px[N - 2], py[N - 1] - py[N - 2]);
+    tagV = (tagV + (want - tagA) * 0.16) * 0.84;
+    tagA += tagV;
   }
 
   function energy() {
     let e = 0;
     for (let i = 1; i < N; i++) e += Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]);
-    return e;
+    return e + Math.abs(tagV) * 40;
   }
 
-  /* Beads are SPRITES, rendered once per theme and blitted, not gradients built
-     per bead per frame. A radial gradient is what makes a disc read as a
-     sphere, but building 16 of them 60 times a second is 960 gradient objects
-     a second for a shape that never changes. One offscreen render and 16
-     drawImage calls costs nothing.
-     The shading is a single off-centre highlight plus a terminator — that is
-     all a small sphere needs, and anything more would fight the restraint of
-     the rest of the page. Colours come from CSS tokens so the chain themes with
-     everything else, and in dark the highlight is WARM: the only light in the
-     room is the lamp this chain is hanging from. */
-  const sprite = document.createElement('canvas');
-  const sctx = sprite.getContext('2d');
-  const knob = document.createElement('canvas');
-  const kctx = knob.getContext('2d');
-  const SS = 4; // sprite supersample
+  /* A BRAIDED COTTON CORD. The chain (and the beads before it) read as shiny
+     however they were shaded, because anything made of small rounded parts
+     catches light in small bright points — that is what chrome is. Cloth has no
+     catch at all. So the cord is ONE soft stroke through the chain's nodes, with
+     the braid drawn on top as short slanted ticks that alternate a touch lighter
+     and a touch darker than the body. Low contrast on purpose: up close it
+     reads as twisted cotton, from across the room as a plain line.
+     Colours are CSS tokens (--cord-hi/mid/lo), so it themes with the page. */
+  const CORD_W = 3.1;      // px
+  const TWIST = 3.3;       // px between braid ticks
+  const BELL_W = 13, BELL_H = 22;           // the ceramic pull
+  const PULL_W = BELL_W + 10, PULL_H = BELL_H + 8; // + shadow room
+  const SS = 4;            // sprite supersample
+  const pull = document.createElement('canvas');
+  const pctx = pull.getContext('2d');
+  let cHi = '#6e6a64', cMid = '#3a3733', cLo = '#24221f';
 
-  function paintSprite(cvs, c, r) {
+  function readTokens() {
     const cs = getComputedStyle(document.documentElement);
-    const hi = cs.getPropertyValue('--cord-hi').trim() || '#9a9a95';
-    const mid = cs.getPropertyValue('--cord-mid').trim() || '#5d5d58';
-    const lo = cs.getPropertyValue('--cord-lo').trim() || '#2e2e2b';
-    const d = Math.ceil(r * 2 * SS * dpr) + 2;
-    cvs.width = cvs.height = d;
-    const cx = d / 2, rr = (d - 2) / 2;
-    c.clearRect(0, 0, d, d);
-    const g = c.createRadialGradient(cx - rr * 0.36, cx - rr * 0.42, rr * 0.08, cx, cx, rr * 1.06);
-    g.addColorStop(0, hi); g.addColorStop(0.5, mid); g.addColorStop(1, lo);
-    c.fillStyle = g;
-    c.beginPath(); c.arc(cx, cx, rr, 0, Math.PI * 2); c.fill();
+    cHi = cs.getPropertyValue('--cord-hi').trim() || cHi;
+    cMid = cs.getPropertyValue('--cord-mid').trim() || cMid;
+    cLo = cs.getPropertyValue('--cord-lo').trim() || cLo;
   }
-  function buildSprites() { paintSprite(sprite, sctx, BEAD); paintSprite(knob, kctx, 7.3); }
 
-  function blit(cvs, x, y, r) {
-    const w = r * 2;
-    ctx.drawImage(cvs, x - r, y - r, w, w);
+  /* THE PULL: a small glazed-but-matte ceramic bell, the kind on an old
+     bathroom pull switch. Shaded as a turned solid (one broad horizontal
+     gradient, stops close together, no specular point), a collar where the
+     cord enters, and a soft contact shadow baked in. One sprite per theme. */
+  function paintPull() {
+    const cs = getComputedStyle(document.documentElement);
+    const hi = cs.getPropertyValue('--pull-hi').trim() || '#3b3834';
+    const mid = cs.getPropertyValue('--pull-mid').trim() || '#2c2a27';
+    const lo = cs.getPropertyValue('--pull-lo').trim() || '#1c1b19';
+    const k = SS * dpr;
+    pull.width = Math.ceil(PULL_W * k); pull.height = Math.ceil(PULL_H * k);
+    const c = pctx;
+    c.setTransform(k, 0, 0, k, 0, 0);
+    c.clearRect(0, 0, PULL_W, PULL_H);
+    const cx = PULL_W / 2, hw = BELL_W / 2;
+    const g = c.createLinearGradient(cx - hw, 0, cx + hw, 0);
+    g.addColorStop(0, mid); g.addColorStop(0.36, hi); g.addColorStop(1, lo);
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,.18)'; c.shadowBlur = 4; c.shadowOffsetY = 1.5;
+    c.fillStyle = g;
+    // a bell: narrow shoulder, flared skirt, softly rounded rim
+    c.beginPath();
+    c.moveTo(cx - 2.2, 2);
+    c.bezierCurveTo(cx - 3.4, 6, cx - hw, 10, cx - hw, BELL_H - 3);
+    c.quadraticCurveTo(cx - hw, BELL_H, cx - hw + 2.6, BELL_H);
+    c.lineTo(cx + hw - 2.6, BELL_H);
+    c.quadraticCurveTo(cx + hw, BELL_H, cx + hw, BELL_H - 3);
+    c.bezierCurveTo(cx + hw, 10, cx + 3.4, 6, cx + 2.2, 2);
+    c.closePath();
+    c.fill();
+    c.restore();
+    // the collar the cord passes through
+    c.fillStyle = lo;
+    c.beginPath(); c.roundRect(cx - 2.6, 0, 5.2, 3.2, 1.2); c.fill();
+    // the rim: a faint lip, the only line on it
+    c.strokeStyle = lo; c.globalAlpha = 0.35; c.lineWidth = 0.6;
+    c.beginPath(); c.moveTo(cx - hw + 1.2, BELL_H - 2.2); c.lineTo(cx + hw - 1.2, BELL_H - 2.2); c.stroke();
+    c.globalAlpha = 1;
+  }
+
+  function buildSprites() { readTokens(); paintPull(); }
+
+  // the chain's nodes, smoothed into a curve and resampled by arc length
+  const SAMP = 120;
+  const sx = new Float32Array(SAMP), sy = new Float32Array(SAMP);
+  function resample() {
+    // midpoint quadratic smoothing through the nodes, flattened to a polyline
+    const pts = [];
+    pts.push([px[0], py[0]]);
+    for (let i = 1; i < N - 1; i++) {
+      const x0 = (px[i - 1] + px[i]) / 2, y0 = (py[i - 1] + py[i]) / 2;
+      const x1 = (px[i] + px[i + 1]) / 2, y1 = (py[i] + py[i + 1]) / 2;
+      for (let t = 0; t < 1; t += 0.25) {
+        const a = (1 - t) * (1 - t), b = 2 * (1 - t) * t, d = t * t;
+        pts.push([a * x0 + b * px[i] + d * x1, a * y0 + b * py[i] + d * y1]);
+      }
+    }
+    pts.push([px[N - 1], py[N - 1]]);
+    return pts;
   }
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
-    const cs = getComputedStyle(document.documentElement);
-    // the cord itself: a thin line, darker than the beads so they sit on it
-    ctx.strokeStyle = cs.getPropertyValue('--cord-lo').trim() || '#2e2e2b';
-    ctx.globalAlpha = 0.55;
-    ctx.lineWidth = 1.05;
-    ctx.beginPath(); ctx.moveTo(px[0], py[0]);
-    for (let i = 1; i < N; i++) ctx.lineTo(px[i], py[i]);
+    const pts = resample();
+    // the body
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = cMid; ctx.lineWidth = CORD_W;
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
     ctx.stroke();
-    ctx.globalAlpha = 1;
-    // a ferrule where the chain meets the ceiling — the one detail that says
-    // this hangs from something rather than starting nowhere
-    ctx.fillStyle = cs.getPropertyValue('--cord-mid').trim() || '#5d5d58';
-    ctx.beginPath(); ctx.roundRect(px[0] - 3.4, 0, 6.8, 7, 2); ctx.fill();
-    // beads, with a gentle size ramp down the chain. Real perspective would be
-    // overkill; a 0.82 -> 1.0 scale is enough to stop it reading as a flat
-    // repeat and to put the handle nearest the viewer.
-    for (let i = 1; i < N - 1; i++) {
-      blit(sprite, px[i], py[i], BEAD * (0.82 + 0.18 * (i / (N - 2))));
+    // the braid: slanted ticks along the arc length, alternating light / dark
+    let acc = 0, n = 0;
+    ctx.lineWidth = 0.9;
+    for (let i = 1; i < pts.length; i++) {
+      const dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1];
+      const seg = Math.hypot(dx, dy);
+      if (seg < 1e-3) continue;
+      const tx = dx / seg, ty = dy / seg;   // tangent
+      const nx = -ty, ny = tx;              // normal
+      let s = TWIST - acc;
+      while (s <= seg) {
+        if (pts[i - 1][1] + ty * s > 1) {   // nothing to draw above the top edge
+          const cx = pts[i - 1][0] + tx * s, cy = pts[i - 1][1] + ty * s;
+          const h = CORD_W * 0.46, sl = 1.35;
+          ctx.strokeStyle = n % 2 ? cHi : cLo;
+          ctx.globalAlpha = n % 2 ? 0.55 : 0.45;
+          ctx.beginPath();
+          ctx.moveTo(cx - nx * h - tx * sl, cy - ny * h - ty * sl);
+          ctx.lineTo(cx + nx * h + tx * sl, cy + ny * h + ty * sl);
+          ctx.stroke();
+        }
+        n++; s += TWIST;
+      }
+      acc = seg - (s - TWIST);
     }
-    blit(knob, px[N - 1], py[N - 1], 7.3);
-    btn.style.transform = 'translate(' + (px[N - 1] - 17) + 'px,' + (py[N - 1] - 17) + 'px)';
+    ctx.globalAlpha = 1;
+    // the bell hangs from the last node and turns with its own lagging angle
+    ctx.save();
+    ctx.translate(px[N - 1], py[N - 1]);
+    ctx.rotate(-tagA);
+    ctx.drawImage(pull, -PULL_W / 2, -1, PULL_W, PULL_H);
+    ctx.restore();
+    const bx = px[N - 1] + Math.sin(tagA) * 11, by = py[N - 1] + Math.cos(tagA) * 11;
+    btn.style.transform = 'translate(' + (bx - 17) + 'px,' + (by - 22) + 'px)';
   }
 
   function tick() {
@@ -173,7 +252,13 @@
   }
 
   // ---- input ----
-  function grabbable(x, y) { return Math.hypot(x - px[N - 1], y - py[N - 1]) < 26; }
+  function grabbable(x, y) {
+    // the bell or anywhere on the frame below it
+    const dx = x - px[N - 1], dy = y - py[N - 1];
+    const c = Math.cos(tagA), s = Math.sin(tagA);
+    const u = dx * c - dy * s, v = dx * s + dy * c; // into the pull's own frame
+    return Math.abs(u) < 18 && v > -20 && v < PULL_H + 6;
+  }
   function local(e) {
     const r = cv.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
@@ -196,7 +281,7 @@
          and it is the single detail that makes this feel like a mechanism
          rather than a draggable dot. (The previous version had the hook for
          this but both branches of its stiffness term were 0.5 — a no-op.) */
-      const want = Math.max(0, y - LEN) / PULL;
+      const want = Math.max(0, y - (LEN - lift)) / PULL;
       const follow = armed ? 1 : 1 - 0.62 * Math.min(1, Math.max(0, (want - 0.5) / 0.5));
       ox[N - 1] = px[N - 1]; oy[N - 1] = py[N - 1];
       px[N - 1] += (x - px[N - 1]) * follow;
@@ -230,6 +315,31 @@
     setTimeout(commit, 90);
   }
   btn.addEventListener('click', (e) => { e.preventDefault(); yank(); });
+
+  // script.js drives this from its scroll handler: 0 = hanging, 1 = reeled in
+  window.__cord = {
+    setLift(e) {
+      // on a phone even the bell is in the way of the content below it, so
+      // the cord reels all the way out of frame; the hero is where it lives
+      const reach = small && small.matches ? LEN + PULL_H + 20 : LIFT;
+      const next = Math.round(Math.min(1, Math.max(0, e)) * reach);
+      if (next === lift) return;
+      /* RIGID, not sprung. Moving only the anchor let the springy chain
+         stretch and rebound — the "sometimes it bounces". The whole cord now
+         travels with the anchor (positions AND previous positions, so no
+         velocity is injected); what is left is a faint settle, not a bounce. */
+      const d = next - lift;
+      for (let i = 0; i < N; i++) { py[i] -= d; oy[i] -= d; }
+      lift = next;
+      if (reduce) { reset(); draw(); return; }
+      wake();
+    },
+    // the bell's centre in viewport coordinates: where the light comes from
+    bell() {
+      const r = cv.getBoundingClientRect();
+      return { x: r.left + px[N - 1] + Math.sin(tagA) * 11, y: r.top + py[N - 1] + Math.cos(tagA) * 11 };
+    }
+  };
 
   // the sprites bake the theme's colours, so they are re-rendered on a flip
   document.addEventListener('themechange', () => {

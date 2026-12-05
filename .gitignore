@@ -1,4 +1,4 @@
 uploads/_original/
-uploads/_bake.py
+uploads/_*.py
 .DS_Store
 uploads/ekaansh_resume.pdf

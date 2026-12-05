@@ -170,8 +170,25 @@
     measureEl.style.fontSize = fontSize + 'px';
     textHalfW = Math.max(1, textWidth(fontSize) / 2);
 
-    texCanvas.width = Math.round(vw * dpr);
-    texCanvas.height = Math.round(vh * dpr);
+    const tw = Math.round(vw * dpr), th = Math.round(vh * dpr);
+    const resized = texCanvas.width !== tw || texCanvas.height !== th;
+    texCanvas.width = tw;
+    texCanvas.height = th;
+    /* A NEW TEXTURE ON EVERY SIZE CHANGE. three allocates GPU texture storage
+       once, at the first upload, and later uploads of a canvas with a
+       different size go into that old allocation: the name came out squashed
+       or stretched (3.7x tall on a phone). Phones resize all the time, since
+       the address bar shows and hides and the phone rotates, so this showed
+       up on real devices, not just in a dragged desktop window. */
+    if (resized && texture && material) {
+      const old = texture;
+      texture = new THREE.CanvasTexture(texCanvas);
+      texture.minFilter = THREE.LinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.generateMipmaps = false;
+      material.uniforms.uTex.value = texture;
+      old.dispose();
+    }
     paintTexture();
 
     // 1 world unit == 1 CSS pixel: park the camera at the distance where a

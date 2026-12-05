@@ -31,12 +31,12 @@ html{scroll-behavior:auto}
   --mock-b:238 238 236;
   --ink-dim:90 90 90;      /* link hover         */
   --shade:0 0 0;           /* shadows — see above, never themed */
-  /* The pull chain is BLACK in both themes — but it cannot be black the same
-     way in each, and that is the whole trick. Three stops of a sphere:
-     catch, body, terminator.
-     In light the SILHOUETTE does the work; the catch is only a cool grey room
-     reflection, so it reads as blackened steel rather than chrome. */
-  --cord-hi:#8e8e8a; --cord-mid:#2b2b29; --cord-lo:#0d0d0c;
+  /* The pull cord: braided cotton, so three close tones — body (mid), and the
+     braid's lighter and darker ticks (hi / lo). Charcoal cotton by day. */
+  --cord-hi:#7d786f; --cord-mid:#3d3a35; --cord-lo:#1f1d1b;
+  /* the ceramic bell (pull-cord.js): matte black glaze by day. Stops sit close
+     together on purpose — that is what keeps it matte rather than glossy. */
+  --pull-hi:#4b4742; --pull-mid:#35322e; --pull-lo:#1d1c1a;
 }
 /* ---------- the pull chain ----------
    It hangs from the TOP EDGE OF THE VIEWPORT and belongs to nothing. An earlier
@@ -45,52 +45,55 @@ html{scroll-behavior:auto}
    it made the chain read as a piece of UI, and an object that blinks in and out
    because a toolbar did is not an object at all. */
 #cord{position:fixed;top:0;left:clamp(20px,4vw,64px);z-index:45;
-  width:156px;height:286px;pointer-events:none;transition:opacity .3s ease}
+  width:156px;height:326px;pointer-events:none;transition:opacity .3s ease}
 #cord canvas{display:block;pointer-events:auto;touch-action:none;cursor:grab}
 #cord canvas:active{cursor:grabbing}
 /* the accessible control. It tracks the handle so focus lands where the object
    is, and it is what makes this a real button rather than a canvas you have to
    guess at: tap, Enter and Space all yank the chain. */
-.cord-btn{position:absolute;top:0;left:0;width:34px;height:34px;padding:0;border:0;
-  background:none;border-radius:50%;pointer-events:auto;cursor:pointer}
+.cord-btn{position:absolute;top:0;left:0;width:34px;height:44px;padding:0;border:0;
+  background:none;border-radius:6px;pointer-events:auto;cursor:pointer}
 .cord-btn:focus-visible{outline:2px solid rgb(var(--ink) / .6);outline-offset:4px}
-/* --cord-lift is scroll-driven: the chain rises out of frame as you leave the
-   hero, leaving only the knob peeking below the top edge — still there, still
-   grabbable, taking almost no room. A pure translate, so unlike shortening the
-   chain (the idea this replaces) there is no physics running during the scroll.
-   It used to be tied to the nav's visibility, which was wrong twice over: it
-   made the chain part of the chrome, and it meant an OBJECT blinked in and out
-   because a toolbar did. */
-#cord{transform:translateY(var(--cord-lift,0px))}
+/* As you leave the hero the cord REELS IN — pull-cord.js raises its anchor
+   past the top edge, so the cord winds away and the bell is left hanging just
+   below the edge, still grabbable. The anchor moves, not this box. */
 
-/* ---------- the switch ----------
-   A light switch has no crossfade. It has a DISCONTINUITY: the room is dark for
-   a moment, and then you can see again. So the theme swap happens underneath a
-   true blackout rather than as a transition between two palettes.
+/* ---------- the switch: light pools out of the bell ----------
+   See setTheme() in script.js. A View Transition whose top layer is masked by a
+   soft-edged circle centred on the cord's bell (--vt-x/--vt-y, measured at the
+   moment of the pull). ON: the new, lit page grows out of the bell. OFF: the
+   old, lit page shrinks back into it. The 140px feather is what makes it read
+   as light falling off rather than a wipe with a hard edge.
+   THERE IS NO FLICKER HERE AND THERE MUST NOT BE ONE: a stutter of full-screen
+   flashes sits in the 3-50Hz band WCAG 2.3.1 exists to prevent, and was
+   reported as hurting to look at when it was tried. */
+@property --vtr{syntax:'<length>';inherits:true;initial-value:0px}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-group(root){animation-duration:1.05s}
+html[data-vt="on"]::view-transition-new(root),
+html[data-vt="off"]::view-transition-old(root){
+  -webkit-mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),#000 calc(var(--vtr) - 140px),transparent var(--vtr));
+  mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),#000 calc(var(--vtr) - 140px),transparent var(--vtr))}
+html[data-vt="on"]::view-transition-new(root){z-index:2;animation:vtPool 1.05s cubic-bezier(.33,0,.15,1) both}
+html[data-vt="off"]::view-transition-old(root){z-index:2;animation:vtPool .85s cubic-bezier(.55,0,.75,.2) reverse both}
+@keyframes vtPool{from{--vtr:0px}to{--vtr:var(--vt-r)}}
+/* the cord is its own layer, always live and always on top, so the bell never
+   shows a frozen ghost of itself while the light moves */
+#cord{view-transition-name:cord}
+::view-transition-old(cord){display:none}
+::view-transition-new(cord){animation:none}
+::view-transition-group(cord){animation:none;z-index:3}
 
-   What comes after the blackout is the actual idea. Things do not all return at
-   once — the copy and the chrome arrive as the black lifts, and the paintings
-   arrive last and slowest, because they are the dimmest things on the page and
-   that is what eyes adjusting to a dark room actually do. --adapt is registered
-   with @property purely so it can be ANIMATED; a plain custom property cannot
-   be, and multiplying the plate's existing opacity calc is the only way to fade
-   a layer whose opacity is already scroll-driven. */
+/* What comes after the switch: the copy and chrome arrive with the light, and
+   the paintings arrive last and slowest, because they are the dimmest things on
+   the page and that is what eyes adjusting to a room actually do. --adapt is
+   registered with @property purely so it can be ANIMATED, multiplying the
+   plate's existing scroll-driven opacity calc. */
 @property --adapt{syntax:'<number>';inherits:false;initial-value:1}
-#blackout{position:fixed;inset:0;z-index:200;background:#000;opacity:0;pointer-events:none;
-  transition:opacity .34s cubic-bezier(.22,1,.36,1)}
-#blackout.on{opacity:1;transition:opacity .09s ease-in}
-/* THERE IS NO FLICKER HERE AND THERE MUST NOT BE ONE. A fluorescent stutter was
-   built and removed: three full-viewport black-to-transparent flashes in 460ms
-   is ~6.5Hz, which sits inside the 3-50Hz band WCAG 2.3.1 exists to prevent,
-   and full-screen high contrast is the worst case for it. It was reported as
-   hurting to look at, which is exactly the symptom. Characterful is not worth
-   a photosensitivity risk, and the staggered return below was always the part
-   carrying this moment anyway. */
 @keyframes adapt{from{--adapt:0}to{--adapt:1}}
 html.theme-settling .art-plate,html.theme-settling .contact-art{
-  animation:adapt 760ms cubic-bezier(.22,1,.36,1) 200ms both}
+  animation:adapt 900ms cubic-bezier(.22,1,.36,1) 250ms both}
 @media (prefers-reduced-motion: reduce){
-  #blackout{display:none}
   html.theme-settling .art-plate,html.theme-settling .contact-art{animation:none}
 }
 
@@ -104,12 +107,10 @@ html.theme-settling .art-plate,html.theme-settling .contact-art{
   --mock-b:24 23 20;
   --ink-dim:165 162 155;
   --shade:0 0 0;
-  /* Inverted to a pale matte chain in dark, not a black one with a lit catch —
-     requested over the warm-gold/near-black version above. The three stops sit
-     close together (light grey range, no near-black terminator, no bright
-     specular catch) so the sphere shading stays soft instead of reading as a
-     polished/shiny highlight. */
-  --cord-hi:#e9e7e1; --cord-mid:#c9c7c0; --cord-lo:#8d8b85;
+  /* by night the cord is undyed linen and the bell white porcelain: a pale
+     object is what you can find in a dark room */
+  --cord-hi:#f4f0e8; --cord-mid:#d3cdc1; --cord-lo:#9c9588;
+  --pull-hi:#f1ece3; --pull-mid:#dad3c6; --pull-lo:#a9a194;
 }
 /* `scroll-snap-type: y proximity` used to live on the html rule above and is
    gone deliberately. It never held the hero -> Experience boundary (that is the
@@ -175,27 +176,110 @@ a:hover{color:rgb(var(--ink-dim))}
 #progress{position:absolute;left:0;top:0;height:1px;width:0%;background:rgb(var(--ink))}
 
 /* ---------- case overlay ---------- */
-.case-overlay{position:fixed;inset:0;z-index:60;background:rgb(var(--paper));overflow-y:auto}
-.case-topbar{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 56px;border-bottom:1px solid rgb(var(--ink) / .09);position:sticky;top:0;background:rgb(var(--paper) / .92);backdrop-filter:blur(14px);z-index:2}
-.case-topbar .brand{font-size:13.5px;font-weight:600;letter-spacing:-.02em}
-.case-close{font-size:12.5px;color:rgb(var(--ink) / .55);cursor:pointer;transition:color .2s}
-.case-close:hover{color:rgb(var(--ink))}
-.case-body{margin:0;padding:64px 56px 120px;gap:40px}
-.case-rail{align-self:start;display:grid;gap:22px}
+/* One page per project, read top to bottom: title + summary + three numbers,
+   the window itself over a faint Grainstacks crop, problem/approach/result in
+   columns, tags, and the next window peeking in at the foot. */
+.case-overlay{position:fixed;inset:0;z-index:60;background:rgb(var(--paper));overflow-y:auto;overscroll-behavior:contain}
+/* THE TOP IS THE HOME PAGE'S NAV (round 5): no bar, no hairline, no blur, just
+   words at the top right in the same size, grey and underline as the home nav.
+   Like the home nav it belongs to the top of the page: it fades as you scroll
+   down the case (--top-fade, script.js) and comes back when you return. */
+.case-topbar{position:sticky;top:0;z-index:3;height:72px;display:flex;align-items:center;justify-content:flex-end;padding:0 56px;pointer-events:none;
+  opacity:var(--top-fade,1)}
+.case-links{display:flex;gap:46px;pointer-events:auto}
+.case-links button{position:relative;font:inherit;font-size:15px;letter-spacing:-.01em;color:rgb(var(--ink) / .5);background:none;border:0;padding:0;cursor:pointer;transition:color .25s cubic-bezier(.22,1,.36,1)}
+.case-links button:hover{color:rgb(var(--ink))}
+.case-links button::after{content:'';position:absolute;left:0;right:0;bottom:-5px;height:1px;background:rgb(var(--ink) / .75);transform:scaleX(0);transform-origin:0 50%;transition:transform .34s cubic-bezier(.22,1,.36,1)}
+.case-links button:hover::after{transform:scaleX(1)}
 .label-sm{font-size:11.5px;color:rgb(var(--ink) / .62);margin-bottom:7px}
-.case-title{font-size:15px;font-weight:600;letter-spacing:-.02em;line-height:1.3}
 .val-13{font-size:13px;color:rgb(var(--ink) / .7)}
 .val-13.lh{line-height:1.6}
-.case-gh{font-size:12.5px;color:rgb(var(--ink) / .62);border-bottom:1px solid rgb(var(--ink) / .2);padding-bottom:2px;justify-self:start}
-.case-gh-disabled{color:rgb(var(--ink) / .35);border-bottom-color:rgb(var(--ink) / .1);pointer-events:none}
-.case-main{display:grid;gap:52px;min-width:0}
-.mock{background:repeating-linear-gradient(135deg,rgb(var(--mock-a)) 0 8px,rgb(var(--mock-b)) 8px 16px);border:1px solid rgb(var(--ink) / .09);display:flex;align-items:center;justify-content:center}
-.mock-16-9{aspect-ratio:16/9}
-.case-h{border-top:1px solid rgb(var(--ink) / .16);padding-top:12px;font-size:13px;font-weight:500;margin-bottom:20px}
-.case-p{font-size:16px;line-height:1.65;color:rgb(var(--ink) / .72);max-width:70ch;text-wrap:pretty}
-.case-next{border-top:1px solid rgb(var(--ink) / .16);padding-top:16px;display:flex;justify-content:space-between;align-items:baseline;cursor:pointer}
-.case-next-title{font-size:30px;font-weight:600;letter-spacing:-.035em}
-.case-next-cta{font-size:13px;color:rgb(var(--ink) / .62)}
+
+.case-head{max-width:1080px;margin:0 auto;padding:clamp(8px,3vh,40px) 56px 0}
+.case-kicker{display:flex;align-items:center;gap:12px;font-size:12.5px;color:rgb(var(--ink) / .55)}
+/* the date never breaks ("Jul / 2026" on a phone); the note wraps instead */
+#case-date{white-space:nowrap;flex-shrink:0}
+.case-sep{width:18px;height:1px;background:rgb(var(--ink) / .25)}
+.case-title{margin:18px 0 0;font-size:clamp(40px,6.4vw,84px);font-weight:600;letter-spacing:-.045em;line-height:.98;text-wrap:balance;max-width:16ch}
+.case-summary{margin:22px 0 0;font-size:clamp(18px,1.9vw,23px);line-height:1.4;font-style:italic;font-weight:400;letter-spacing:-.01em;color:rgb(var(--ink) / .66);max-width:46ch;text-wrap:pretty}
+.case-stats{margin:44px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid rgb(var(--ink) / .14)}
+.case-stat{padding:18px 24px 0 0}
+.case-stat + .case-stat{padding-left:24px;border-left:1px solid rgb(var(--ink) / .09)}
+.case-stat dt{font-size:clamp(28px,3.4vw,44px);font-weight:600;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.case-stat dd{margin:9px 0 0;font-size:13px;line-height:1.45;color:rgb(var(--ink) / .58);max-width:26ch}
+
+/* the window, large, over a faint crop of the projects painting */
+.case-stage{position:relative;margin-top:clamp(56px,8vh,88px);padding:clamp(48px,7vh,80px) 56px}
+.case-stage-art{position:absolute;inset:0;background:url('uploads/monet-snow-argenteuil-graded.jpg') 50% 60%/cover;opacity:.75;
+  -webkit-mask-image:radial-gradient(75% 85% at 50% 50%,#000 30%,transparent 100%);mask-image:radial-gradient(75% 85% at 50% 50%,#000 30%,transparent 100%)}
+html[data-theme="dark"] .case-stage-art{background-image:url('uploads/monet-snow-argenteuil-graded-dark.jpg');opacity:.72}
+.case-win{position:relative;display:block;max-width:1080px;margin:0 auto;border-radius:12px;overflow:hidden;border:1px solid rgb(var(--ink) / .1);background:rgb(var(--surface));
+  box-shadow:0 1px 2px rgb(var(--shade) / .08),0 12px 24px -10px rgb(var(--shade) / .22),0 40px 80px -30px rgb(var(--shade) / .38),0 90px 160px -40px rgb(var(--shade) / .28)}
+.case-win .dot{cursor:default}
+#case-dot-close{cursor:pointer}
+#case-hero{position:relative;aspect-ratio:16/9;overflow:hidden;border:0}
+#case-hero.shot{background-size:cover;background-position:50% 0;border:0}
+
+.case-cols{max-width:1080px;margin:0 auto;padding:clamp(64px,9vh,104px) 56px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,3.4vw,52px)}
+.case-num{font:500 11px/1 ui-monospace,"SF Mono",Menlo,monospace;color:rgb(var(--ink) / .4);letter-spacing:.06em;padding-bottom:14px;border-bottom:1px solid rgb(var(--ink) / .14)}
+.case-h{margin:16px 0 14px;font-size:19px;font-weight:600;letter-spacing:-.02em}
+.case-p{margin:0;font-size:15.5px;line-height:1.68;color:rgb(var(--ink) / .7);text-wrap:pretty}
+.case-foot{max-width:1080px;margin:0 auto;padding:56px 56px 0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px}
+.case-tags{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.case-tags li{font-size:12.5px;color:rgb(var(--ink) / .7);border:1px solid rgb(var(--ink) / .14);border-radius:999px;padding:6px 12px 5px}
+.case-gh{font-size:13px;color:rgb(var(--ink) / .75);border-bottom:1px solid rgb(var(--ink) / .25);padding-bottom:2px;transition:color .2s,border-color .2s}
+.case-gh:hover{color:rgb(var(--ink));border-color:rgb(var(--ink) / .6)}
+.case-gh-disabled{color:rgb(var(--ink) / .42);border-bottom-color:rgb(var(--ink) / .1);pointer-events:none}
+
+/* the next project's window, peeking in from below the fold of the page */
+.case-next{display:block;width:100%;max-width:1080px;margin:clamp(88px,12vh,140px) auto 0;padding:0 56px;background:none;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.case-next-head{display:flex;align-items:baseline;gap:18px;border-top:1px solid rgb(var(--ink) / .14);padding-top:18px}
+.case-next-label{font-size:12.5px;color:rgb(var(--ink) / .5);flex-shrink:0}
+.case-next-title{flex:1;font-size:clamp(24px,3vw,36px);font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.case-next-cta{font-size:22px;color:rgb(var(--ink) / .5);transition:transform .35s cubic-bezier(.16,1,.3,1),color .2s}
+.case-next-peek{display:block;height:clamp(120px,20vw,230px);overflow:hidden;margin-top:36px;padding:0 6%;
+  -webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
+.case-win-sm{transform:translateY(18px);transition:transform .55s cubic-bezier(.16,1,.3,1)}
+.case-next-shot{display:block;position:relative;aspect-ratio:16/9;overflow:hidden;container-type:inline-size}
+.case-next-shot.shot{background:var(--shot) 50% 0/cover rgb(var(--surface))}
+.case-next:hover .case-win-sm,.case-next:focus-visible .case-win-sm{transform:none}
+.case-next:hover .case-next-cta{transform:translateX(5px);color:rgb(var(--ink))}
+
+/* entrance: the words settle in after the window lands */
+@keyframes caseRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.case-overlay.in .case-head > *,.case-overlay.in .case-col,.case-overlay.in .case-foot{animation:caseRise .7s cubic-bezier(.16,1,.3,1) both}
+.case-overlay.in .case-title{animation-delay:.05s}
+.case-overlay.in .case-summary{animation-delay:.11s}
+.case-overlay.in .case-stats{animation-delay:.17s}
+.case-overlay.in .case-col:nth-child(1){animation-delay:.3s}
+.case-overlay.in .case-col:nth-child(2){animation-delay:.36s}
+.case-overlay.in .case-col:nth-child(3){animation-delay:.42s}
+.case-overlay.in .case-foot{animation-delay:.48s}
+@media (prefers-reduced-motion:reduce){.case-overlay.in *{animation:none!important}}
+
+/* the morph between the Projects window and the case window */
+html[data-vt="case"]::view-transition-group(root){animation-duration:.5s}
+html[data-vt="case"]::view-transition-new(root){animation:caseFade .42s ease both}
+@keyframes caseFade{from{opacity:0}to{opacity:1}}
+::view-transition-group(case-win){animation-duration:.62s;animation-timing-function:cubic-bezier(.22,1,.36,1);z-index:4}
+::view-transition-old(case-win),::view-transition-new(case-win){height:100%;object-fit:cover;object-position:50% 0}
+
+@media (max-width:860px){
+  .case-cols{grid-template-columns:minmax(0,1fr);gap:40px}
+}
+@media (max-width:640px){
+  .case-topbar{height:60px;padding:0 20px}
+  .case-links{gap:22px}
+  .case-links button{font-size:13.5px}
+  .case-head,.case-cols,.case-foot,.case-next{padding-left:22px;padding-right:22px}
+  .case-stage{padding:32px 14px}
+  .case-stats{grid-template-columns:minmax(0,1fr)}
+  .case-stat,.case-stat + .case-stat{padding:14px 0;border-left:0;border-bottom:1px solid rgb(var(--ink) / .08);display:flex;align-items:baseline;gap:16px}
+  .case-stat dt{min-width:3.4em}
+  .case-stat dd{margin:0}
+  .case-next-head{flex-wrap:wrap}
+  .case-next-label{width:100%}
+}
 
 /* ---------- hero ---------- */
 .hero-fixed{position:fixed;inset:0;z-index:0;overflow:hidden}
@@ -218,13 +302,28 @@ a:hover{color:rgb(var(--ink-dim))}
 /* staggered to land just after the name's letters converge (see hero-bulge.js).
    It used to be visible from first paint, which left it hanging alone in an
    empty hero while the name was still being rasterised and animated in. */
-.hero-tag{position:absolute;top:100%;right:0;margin-top:clamp(8px,1.6vw,18px);display:flex;align-items:center;gap:7px;font-size:clamp(14px,1.5vw,19px);font-weight:500;letter-spacing:-.005em;color:rgb(var(--ink) / .6);white-space:nowrap;
+.hero-tag{position:absolute;top:100%;right:0;margin-top:clamp(8px,1.6vw,18px);display:flex;align-items:center;gap:3px;font-size:clamp(14px,1.5vw,19px);font-weight:500;letter-spacing:-.005em;color:rgb(var(--ink) / .6);white-space:nowrap;
   opacity:0;transform:translateY(10px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
 body.hero-in .hero-tag{opacity:1;transform:none}
 .hero-tag-arrow{color:rgb(var(--ink) / .48);flex-shrink:0}
 .hero-spacer{height:100vh;min-height:660px}
+/* NOTHING SCROLLS UP INTO THE HERO (round 7). Experience is already in place
+   from the first frame, pinned at the top of a runway, invisible. The first
+   viewport of scroll only spreads the ink and fades the copy in where it
+   stands; the spacer AFTER it is what that scroll is spent on. From y = 1vh on
+   the document is exactly what it was (spacer + section, swapped in order), so
+   the match cut, the settle and every later section keep their numbers. */
+.exp-runway{position:relative}
+.exp-runway > #experience{position:sticky;top:0}
+#experience.dormant{pointer-events:none}
 
-.sheet{position:relative;z-index:1;background:rgb(var(--paper));border-radius:20px 20px 0 0;box-shadow:0 -30px 60px -24px rgb(var(--shade) / .26),0 -1px 0 rgb(var(--shade) / .06)}
+.sheet{position:relative;z-index:1}
+/* NO SLIDING SHEET (2026-12-05, round 4). The page used to arrive as a sheet of
+   paper sliding up over the hero, which fought the ink transition: two effects
+   at once. Now nothing slides. The name stays where it is, turns to ink and
+   spreads, the Magpie opens out of the ink, and only then does the Experience
+   copy fade in on top. The hero fades out under the ink (script.js), and the
+   body is already paper, so the sheet needs no ground of its own. */
 
 /* ---------- shared rail grid (case overlay only) ---------- */
 .rail-grid{margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:40px}
@@ -248,10 +347,9 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 /* only plays once the hero sheet has actually dragged fully open (gated by
    scroll position in JS, not just "a sliver is visible"), with a heavier
    curtain-style wipe instead of the generic fade+rise used elsewhere */
-.exp-curtain{opacity:0;transform:translateY(50px) scale(.97);clip-path:inset(0 0 100% 0);transition:opacity 1s cubic-bezier(.16,1,.3,1),transform 1s cubic-bezier(.16,1,.3,1),clip-path 1.1s cubic-bezier(.16,1,.3,1)}
-.exp-curtain.in{opacity:1;transform:none;clip-path:inset(0)}
-/* only while the entrance is actually running — see setupExpCurtain() */
-.exp-curtain.landing{will-change:clip-path,opacity,transform}
+/* scroll-scrubbed, not timed, and no rise: the copy fades in where it stands
+   as the ink clears (--exp-o / --exp-w, written by onScroll) */
+.exp-curtain{opacity:var(--exp-o,0)}
 .exp-stage{display:flex;justify-content:center;align-self:center;width:100%;min-width:0}
 .exp-block{width:100%;max-width:clamp(1080px,80vw,1400px);display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
 .exp-divider{display:none}
@@ -265,11 +363,12 @@ body.hero-in .hero-tag{opacity:1;transform:none}
   transition:color .35s cubic-bezier(.16,1,.3,1),background-size .45s cubic-bezier(.16,1,.3,1)
 }
 .exp-term.active{color:rgb(var(--ink));background-size:100% 1px,100% 1px}
+.exp-term:not(.active):hover{color:rgb(var(--ink) / .92);background-size:35% 1px,100% 1px}
 
 /* a small mac-window card, reusing the same visual language as the Projects
    carousel window (border, radius, traffic-light dots, shadow) so this reads
    as a deliberate reuse of a pattern the page already established */
-.exp-win{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;border:1px solid rgb(var(--ink) / .1);background:rgb(var(--surface));box-shadow:0 26px 54px -32px rgb(var(--shade) / .32),0 6px 16px -12px rgb(var(--shade) / .22);transition:transform .5s cubic-bezier(.16,1,.3,1);align-self:stretch}
+.exp-win{display:flex;flex-direction:column;border-radius:10px;overflow:hidden;border:1px solid rgb(var(--ink) / .1);background:rgb(var(--surface));box-shadow:0 26px 54px -32px rgb(var(--shade) / .32),0 6px 16px -12px rgb(var(--shade) / .22);transition:transform .5s cubic-bezier(.16,1,.3,1);align-self:start}
 .exp-win-bar{position:relative;flex:none;height:34px;background:rgb(var(--chrome));border-bottom:1px solid rgb(var(--ink) / .07);display:flex;align-items:center;gap:7px;padding:0 14px}
 .exp-win-bar .dot{width:9px;height:9px}
 /* absolutely positioned across the whole bar: as a flex sibling it could
@@ -288,14 +387,27 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    transition with !important — this rule is more specific, so without that the
    match cut's snap-to-resting-box would animate over .85s instead of snapping,
    which is the exact bug that put two windows on screen. */
-.exp-curtain .exp-win{opacity:0;transform:translateY(24px)}
-.exp-curtain.in .exp-win{opacity:1;transform:none;
-  transition:opacity .8s cubic-bezier(.16,1,.3,1) .5s,transform .9s cubic-bezier(.16,1,.3,1) .5s}
+.exp-curtain .exp-win{opacity:var(--exp-w,0)}
 
-.exp-meta-box{flex:1;display:flex;flex-direction:column;padding:30px 34px 34px;min-height:190px;clip-path:inset(0);will-change:opacity,clip-path}
+/* SIZED BY ITS CONTENT. It used to be stretched to the height of the sentence
+   beside it, with the result line pinned to the bottom — so every line added
+   to the sentence (Caterpillar was the last) grew a dead gap inside the window.
+   Now the window is exactly as tall as what it says, sits level with the top
+   of the sentence, and glides to its new height when the entry changes. */
+.exp-meta-box{display:flex;flex-direction:column;padding:28px 32px 30px;overflow:hidden}
+/* hover swap: the old entry lifts away, then the new one rises in word by
+   word (see renderExp). Transform + opacity only. */
+.exp-meta-box > *{transition:opacity .16s ease,transform .16s ease}
+.exp-meta-box.leaving > *{opacity:0;transform:translateY(-6px)}
+.exp-meta-box .w{display:inline-block;white-space:pre}
+@keyframes wIn{from{opacity:0;transform:translateY(.55em)}to{opacity:1;transform:none}}
+.exp-meta-box.entering .w{animation:wIn .55s cubic-bezier(.16,1,.3,1) both;animation-delay:calc(var(--i) * 8ms)}
+.exp-win-title.typing::after{content:'';display:inline-block;width:1px;height:1.05em;margin-left:2px;vertical-align:-.15em;background:currentColor;animation:caret .5s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.exp-meta-box.entering .w{animation:none}}
 .exp-meta-line{font-size:13.5px;color:rgb(var(--ink) / .55);margin-bottom:14px}
 .exp-meta-text{font-size:17px;line-height:1.72;color:rgb(var(--ink) / .62);text-wrap:pretty}
-.exp-meta-note{font-size:17.5px;font-weight:400;letter-spacing:-.005em;margin-top:auto;padding-top:22px;color:rgb(var(--ink))}
+.exp-meta-note{font-size:17.5px;font-weight:400;letter-spacing:-.005em;padding-top:18px;color:rgb(var(--ink))}
 
 @media (min-width:800px){
   .exp-block{grid-template-columns:minmax(0,1fr) 1px minmax(370px,.92fr);column-gap:clamp(40px,5vw,76px);align-items:stretch}
@@ -303,61 +415,54 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 }
 
 /* ---------- projects ---------- */
-.projects-pin{position:relative;height:340vh;margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
+/* + 35vh at the end (60vh until round 13, "a bit long"; = MINI_VH in script.js): the minimise plays while the window is still PINNED
+   (round 5). Played after the pin, the window was scrolling away natively while
+   script pulled it toward the dock, and the two fought every frame: that was
+   the lag, and the reason it stretched so far. */
+.projects-pin{position:relative;height:calc(100vh + var(--n,3) * 80vh + 35vh);margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
 .projects-sticky{position:sticky;top:0;height:100vh;display:flex;align-items:center;justify-content:center}
 .projects-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;
   perspective:1400px}
 
-/* ---------- Projects exit: the window shuts ----------
-   Experience's window travelled here and grew into this one (see the match cut
-   above). This is the other end of that story: on the way out it folds shut
-   like a lid, hinged along its bottom edge — and the section it folds down onto
-   is Stack, which is a keyboard. A screen closing onto a keyboard, so the
-   boundary joins the two sections instead of merely ending one.
-
-   WHY A WRAPPER AND NOT #macwin ITSELF: setMacwin() in script.js writes an
-   INLINE transform (it is the single writer for the window's arrival, because
-   the match cut lands it), and an inline style outranks any stylesheet rule.
-   Folding a parent keeps the two transforms on separate elements and leaves
-   that contract untouched. The match cut is unaffected: it reads .macwin's
-   LAYOUT box via offsetWithin(), which walks the offsetParent chain and
-   already had to cope with .projects-stage being a transformed containing
-   block — one more link is summed the same way. --exit is 0 during the cut
-   anyway, so this is identity while the ghost is flying.
-
-   rotateX is positive with the origin at the bottom edge: positive rotation
-   about +X takes +Y (down) toward the viewer, so with the bottom pinned the
-   TOP swings away and down. That is the lid direction. */
-.macwin-hinge{width:100%;min-width:0;
-  transform-origin:50% 100%;
-  transform:rotateX(calc(72deg * var(--exit,0)))}
-/* promoted only while it is actually folding — never permanently (that mistake
-   is documented in the perf notes) */
-.projects-stage.exiting .macwin-hinge{will-change:transform}
-/* a surface turning away from the light. A flat fold with no shading reads as
-   a CSS trick; this is what sells it as an object. Solid fill, opacity only. */
+/* ---------- Projects exit: the window MINIMISES into a dock ----------
+   Round 4. The particle version lagged and looked cheap. Now, as you scroll
+   past the last project, the window does the macOS minimise: it stretches
+   down toward a small dock that has risen at the bottom of the screen, its
+   lower edge pinching in, and pours into the dock as a thumbnail with a dot
+   under it. Click the thumbnail and the page scrolls back up, which plays the
+   whole thing in reverse. Scroll-scrubbed (script.js genie()), and transform +
+   opacity only, so it costs the compositor nothing. */
+.macwin-hinge{width:100%;min-width:0;position:relative;isolation:isolate}
+/* a soft contact shadow where the window meets the painting, so it sits ON it */
+.macwin-hinge::after{content:'';position:absolute;z-index:-1;left:50%;bottom:-34px;width:min(84%,900px);height:60px;transform:translateX(-50%);
+  background:radial-gradient(closest-side,rgb(var(--shade) / .34),rgb(var(--shade) / 0));pointer-events:none}
+/* the window must NOT ride the generic exit: the minimise is what takes it,
+   and its maths needs the stage's untransformed box. Only the caption fades. */
+.projects-stage.sec-exit{opacity:1;transform:none}
+.projects-stage .projects-foot{opacity:calc(1 - max(var(--exit,0) * 2.2, var(--mini,0) * 3))}
+.macwin-hinge.genie{transform-origin:50% 100%;will-change:transform,opacity}
+.dock{position:fixed;left:50%;bottom:14px;z-index:40;pointer-events:none;visibility:hidden;--in:0;--got:0;
+  opacity:var(--in);transform:translate(-50%,calc((1 - var(--in)) * 140%))}
+.dock.on{visibility:visible}
+.dock-shelf{display:flex;align-items:flex-end;padding:8px 14px 8px;border-radius:18px;background:rgb(var(--paper) / .88);
+  border:1px solid rgb(var(--ink) / .1);box-shadow:0 1px 0 rgb(255 255 255 / .35) inset,0 14px 34px -12px rgb(var(--shade) / .42)}
+.dock-slot{display:flex;flex-direction:column;align-items:center;width:58px}
+.dock-app{display:block;width:58px;height:40px;border-radius:7px;overflow:hidden;background:rgb(var(--surface));
+  box-shadow:0 0 0 1px rgb(var(--ink) / .1),0 6px 14px -6px rgb(var(--shade) / .5);
+  opacity:var(--got);transform:scale(calc(.86 + .14 * var(--got)));transform-origin:50% 100%;cursor:pointer;pointer-events:none}
+.dock.on .dock-app{pointer-events:auto}
+.dock-app:hover{transform:scale(1.08) translateY(-2px);transition:transform .25s cubic-bezier(.22,1,.36,1)}
+.dock-app-bar{display:flex;gap:2px;align-items:center;height:7px;padding:0 4px;background:rgb(var(--chrome))}
+.dock-app-bar i{width:3px;height:3px;border-radius:50%;background:#ff5f57}
+.dock-app-bar i:nth-child(2){background:#febc2e}.dock-app-bar i:nth-child(3){background:#28c840}
+.dock-app-shot{display:block;height:33px;background:var(--shot,none) 50% 0/cover rgb(var(--surface))}
+.dock-dot{width:4px;height:4px;border-radius:50%;background:rgb(var(--ink) / .6);margin-top:5px;opacity:var(--got)}
+@media (prefers-reduced-motion:reduce){.dock{display:none}}
+/* dark mode knocks the light screenshots back a little — a constant overlay
+   opacity, never a filter: two of the shots are light app UIs and blaze on a
+   #0e0d0b page. Full brightness is one click away in the case overlay. */
 .macwin-shot::after{content:'';position:absolute;inset:0;background:#0a0a0a;--dim:0;opacity:var(--dim);pointer-events:none}
-/* ...and the SAME veil earns a second job in dark mode. The project shots are
-   real app screenshots and two of the three are light UIs, so on a #0e0d0b page
-   they blaze — a 680x380 white block that pulls every bit of attention off the
-   rest of the section. A mac window showing a light app on a dark desktop is
-   realistic, but realism is not the brief. Knocking it back ~18% leaves it far
-   and away the brightest thing on the page while stopping the glare.
-   It is a CONSTANT overlay opacity, not a filter: no per-frame cost, and the
-   full-brightness shot is one click away in the case overlay. */
 :root[data-theme="dark"] .macwin-shot::after{--dim:.18}
-/* composed from --dim so the fold starts wherever the theme left it */
-.projects-stage.exiting .macwin-shot::after{
-  opacity:calc(var(--dim) + (.45 - var(--dim)) * var(--exit));will-change:opacity}
-/* .sec-exit's generic fade would be finished before the fold had read, so this
-   section holds its opacity until the lid is most of the way down and then
-   goes in the last 40%. Everything else about .sec-exit is left alone. */
-.projects-stage.sec-exit{opacity:clamp(0,calc(1 - (var(--exit) - .6) * 2.5),1)}
-@media (prefers-reduced-motion:reduce){
-  .macwin-hinge{transform:none}
-  .macwin-shot::after{display:none}
-  .projects-stage.sec-exit{opacity:calc(1 - var(--exit))}
-}
 /* the vertical budget (100vh - 300px) reserves the title bar, the indicator
    foot and the section's breathing room; the 1080px cap is what the 16:9
    screenshots can carry before the UI inside them starts looking upscaled.
@@ -372,7 +477,7 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    NOTE: .matchcut carries this class too, so the travelling ghost gets the same
    shadow by construction — which is the point, since it has to hand over to
    this window without the shadow popping. */
-.macwin{width:100%;max-width:min(100%,1080px,max(360px,calc((100vh - 300px) * 16 / 9)));margin-inline:auto;border-radius:12px;overflow:hidden;border:1px solid rgb(var(--ink) / .1);box-shadow:0 2px 4px rgb(var(--shade) / .06),0 18px 36px -16px rgb(var(--shade) / .26),0 60px 110px -45px rgb(var(--shade) / .34);background:rgb(var(--surface));opacity:0;transform:scale(.92) translateY(26px);transform-origin:50% 62%}
+.macwin{width:100%;max-width:min(100%,1080px,max(360px,calc((100vh - 300px) * 16 / 9)));margin-inline:auto;border-radius:12px;overflow:hidden;border:1px solid rgb(var(--ink) / .1);box-shadow:0 1px 2px rgb(var(--shade) / .1),0 14px 28px -10px rgb(var(--shade) / .28),0 46px 90px -28px rgb(var(--shade) / .48),0 110px 190px -40px rgb(var(--shade) / .4);background:rgb(var(--surface));opacity:0;transform:scale(.92) translateY(26px);transform-origin:50% 62%}
 .macwin-bar{height:36px;background:rgb(var(--chrome));border-bottom:1px solid rgb(var(--ink) / .07);display:flex;align-items:center;gap:8px;padding:0 14px}
 .dot{width:11px;height:11px;border-radius:50%;cursor:pointer;opacity:.92;transition:opacity .2s}
 .dot:hover{opacity:1}
@@ -398,13 +503,93 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 .panel.shot,#case-hero.shot{background-image:var(--shot);background-color:rgb(var(--surface));
   background-size:cover;background-position:50% 0;background-repeat:no-repeat}
 #case-hero.shot{border:1px solid rgb(var(--ink) / .09)}
+/* ---------- app screens (trifectaguard, disksage) ----------
+   Two small product screens, sized entirely in container units (cqw) off the
+   window's own width, so the layout is identical at every window size. They
+   are deliberately different: a dark console with one alarm colour for the
+   security tool, a light paper report with four calm colours for the disk one. */
+.macwin-shot,#case-hero{container-type:inline-size}
+.panel.app-panel{background:none}
+#case-hero:not(.shot){aspect-ratio:16/9;border:1px solid rgb(var(--ink) / .09);display:block;position:relative;overflow:hidden}
+.app{position:absolute;inset:0;font-family:"Instrument Sans",Helvetica,Arial,sans-serif;text-align:left;overflow:hidden}
+.app code{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+
+/* trifectaguard: a security console */
+.tg{background:radial-gradient(120% 90% at 50% 0%,#191b22 0%,#101115 60%);color:#d9dbe2;padding:3.4cqw 4.4cqw;display:flex;flex-direction:column;justify-content:space-between}
+.tg-top{display:flex;align-items:center;gap:1.4cqw;font-size:1.25cqw;color:rgba(217,219,226,.6)}
+.tg-logo{display:flex;align-items:center;gap:.7cqw;color:#eef0f5;font-weight:600;font-size:1.45cqw;letter-spacing:-.01em}
+.tg-logo svg{width:1.7cqw;height:1.7cqw;color:#7fd1a8}
+.tg-pill{border:1px solid rgba(217,219,226,.14);border-radius:99px;padding:.3cqw 1cqw}
+.tg-mode{margin-left:auto;display:flex;align-items:center;gap:.6cqw;color:#7fd1a8}
+.tg-mode i{width:.7cqw;height:.7cqw;border-radius:50%;background:#7fd1a8;box-shadow:0 0 0 .35cqw rgba(127,209,168,.15)}
+.tg-title{font-size:3cqw;font-weight:500;letter-spacing:-.02em;color:#f3f4f8;max-width:34ch;line-height:1.2}
+.tg-flow{display:grid;grid-template-columns:1fr 5cqw 1fr 5cqw 1fr;align-items:center}
+.tg-node{border:1px solid rgba(217,219,226,.12);background:rgba(255,255,255,.025);border-radius:1cqw;padding:1.9cqw 1.8cqw;display:flex;flex-direction:column;gap:.35cqw}
+.tg-node b{font-size:1cqw;color:rgba(217,219,226,.4);font-weight:500}
+.tg-node em{font-style:normal;font-size:1.1cqw;color:rgba(217,219,226,.55);text-transform:uppercase;letter-spacing:.08em}
+.tg-node span{font-size:2.1cqw;font-weight:600;color:#eef0f5}
+.tg-node small{font-size:1.1cqw;color:rgba(217,219,226,.5)}
+.tg-node.tg-bad{border-color:rgba(239,107,95,.45);background:rgba(239,107,95,.06)}
+.tg-node.tg-bad span{color:#f2897f;text-decoration:line-through;text-decoration-thickness:1px}
+.tg-wire{position:relative;height:1px;margin:0 .6cqw;background:rgba(217,219,226,.22);overflow:visible}
+.tg-wire i{position:absolute;top:-.25cqw;left:0;width:.5cqw;height:.5cqw;border-radius:50%;background:#e9ebf1;opacity:0}
+.tg-cut{background:linear-gradient(90deg,rgba(217,219,226,.22) 45%,transparent 45%,transparent 60%,rgba(239,107,95,.35) 60%)}
+.tg-cut s{position:absolute;left:50%;top:50%;transform:translate(-50%,-52%);text-decoration:none;color:#ef6b5f;font-size:1.6cqw;font-weight:700}
+.tg-verdict{display:flex;align-items:center;gap:1.4cqw;font-size:1.55cqw;color:rgba(217,219,226,.72)}
+.tg-stamp{font-weight:700;letter-spacing:.14em;font-size:1.2cqw;color:#ef6b5f;border:1.5px solid #ef6b5f;border-radius:.4cqw;padding:.35cqw .9cqw;transform:rotate(-3deg)}
+.tg-log{border-top:1px solid rgba(217,219,226,.1);padding-top:1.5cqw;display:grid;gap:.9cqw;font-size:1.35cqw;color:rgba(217,219,226,.62)}
+.tg-log div{display:grid;grid-template-columns:10cqw 7.5cqw 1fr;align-items:center}
+.tg-log code{font-size:1.1cqw;color:rgba(217,219,226,.38)}
+.lb{justify-self:start;border-radius:99px;padding:.15cqw .8cqw;font-size:1.05cqw;font-weight:600}
+.lb-u{background:rgba(240,180,95,.12);color:#f0b45f}
+.lb-s{background:rgba(170,150,240,.13);color:#b5a5f3}
+.lb-d{background:rgba(239,107,95,.14);color:#f2897f}
+/* the signal travels along the wire, and stops dead at the cut */
+@keyframes tgRun{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:100%;opacity:0}}
+@keyframes tgRunCut{0%{left:0;opacity:0}10%{opacity:1}100%{left:42%;opacity:0}}
+.panel.on .tg-wire i,#case-hero .tg-wire i{animation:tgRun 1.6s cubic-bezier(.45,0,.55,1) infinite}
+.panel.on .tg-cut i,#case-hero .tg-cut i{background:#ef6b5f;animation:tgRunCut 1.6s cubic-bezier(.45,0,.55,1) .8s infinite}
+
+/* disksage: a storage report on paper */
+.ds{background:#f5f2eb;color:#24211c;padding:3.4cqw 4.4cqw;display:flex;flex-direction:column;gap:3cqw}
+.ds-top{display:flex;align-items:center;justify-content:space-between;font-size:1.3cqw;color:rgba(36,33,28,.55)}
+.ds-logo{display:flex;align-items:center;gap:.8cqw;font-weight:600;color:#24211c;font-size:1.5cqw}
+.ds-logo i{width:1.5cqw;height:1.5cqw;border-radius:50%;background:conic-gradient(#7c9a6d 0 25%,#d9a441 0 60%,#8ea3b8 0 83%,#c98a7d 0)}
+.ds-main{flex:1;display:grid;grid-template-columns:1.25fr 1fr;gap:4cqw;min-height:0;align-content:center}
+.ds-big{font-size:9.5cqw;font-weight:500;letter-spacing:-.05em;line-height:.95}
+.ds-big small{font-size:2.6cqw;letter-spacing:-.02em;color:rgba(36,33,28,.55)}
+.ds-sub{font-size:1.6cqw;color:rgba(36,33,28,.55);margin-top:.8cqw}
+.ds-bar{display:flex;gap:.35cqw;height:1.7cqw;margin:2.8cqw 0 2.4cqw;border-radius:.75cqw;overflow:hidden}
+.ds-bar i{display:block;transform-origin:0 50%}
+.c1{background:#7c9a6d}.c2{background:#d9a441}.c3{background:#8ea3b8}.c4{background:#c98a7d}
+@keyframes dsGrow{from{transform:scaleX(0)}to{transform:none}}
+.panel.on .ds-bar i,#case-hero .ds-bar i{animation:dsGrow .9s cubic-bezier(.16,1,.3,1) both}
+.panel.on .ds-bar i:nth-child(2),#case-hero .ds-bar i:nth-child(2){animation-delay:.08s}
+.panel.on .ds-bar i:nth-child(3),#case-hero .ds-bar i:nth-child(3){animation-delay:.16s}
+.panel.on .ds-bar i:nth-child(4),#case-hero .ds-bar i:nth-child(4){animation-delay:.24s}
+.ds-groups{list-style:none;margin:0;padding:0;display:grid;gap:1.3cqw;font-size:1.5cqw}
+.ds-groups li{display:grid;grid-template-columns:1.8cqw 1.2cqw 7.2cqw 1fr;align-items:center;gap:.6cqw;color:rgba(36,33,28,.62)}
+.ds-groups li > i{width:.9cqw;height:.9cqw;border-radius:50%}
+.ds-groups b{color:#24211c;font-weight:600}
+.tick{width:1.3cqw;height:1.3cqw;border-radius:.3cqw;border:1px solid rgba(36,33,28,.3)}
+.tick.on{background:#24211c;border-color:#24211c;box-shadow:inset 0 0 0 .3cqw #24211c,inset 0 0 0 .45cqw #f5f2eb}
+.ds-right{border-left:1px solid rgba(36,33,28,.1);padding-left:3cqw;display:flex;flex-direction:column;gap:1.9cqw;justify-content:center}
+.ds-h{font-size:1.15cqw;text-transform:uppercase;letter-spacing:.1em;color:rgba(36,33,28,.45)}
+.ds-item{display:grid;grid-template-columns:6.6cqw 1fr;column-gap:1cqw;font-size:1.55cqw}
+.ds-item b{font-weight:600}
+.ds-item small{grid-column:2;font-size:1.1cqw;color:rgba(36,33,28,.45);font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.ds-btn{margin-top:1.2cqw;align-self:flex-start;background:#24211c;color:#f5f2eb;border-radius:99px;padding:.9cqw 1.8cqw;font-size:1.3cqw;font-weight:500}
 .projects-foot{width:100%;max-width:min(100%,940px,max(360px,calc((100vh - 340px) * 16 / 9)));margin-inline:auto;padding-top:20px;text-align:center}
 .ind{display:flex;align-items:center;justify-content:center;gap:5px;opacity:.28;transition:opacity .7s cubic-bezier(.16,1,.3,1)}
 .track-track{width:18px;height:1px;background:rgb(var(--ink) / .09);cursor:pointer;overflow:hidden}
 .track-fill{height:100%;width:100%;background:rgb(var(--ink) / .5);transform-origin:left;transform:scaleX(0)}
 .track-fill[data-track="0"]{transform:scaleX(1)}
 .caption{height:54px;display:flex;align-items:center;justify-content:center}
-.active-title{font-size:clamp(18px,1.5vw,23px);font-weight:400;letter-spacing:-.022em;line-height:1.24;max-width:34ch;color:rgb(var(--ink) / .7);clip-path:inset(0);will-change:clip-path,opacity}
+.active-title{font-size:clamp(18px,1.5vw,23px);font-weight:400;letter-spacing:-.022em;line-height:1.24;max-width:34ch;color:rgb(var(--ink) / .9);clip-path:inset(-24px);
+  /* round 11: easier to read over the painting, still light. Medium weight
+     instead of regular, near-full ink, and a soft halo in the page colour that
+     lifts it off the painting without a box or an outline */
+  font-weight:500;text-shadow:0 0 18px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .6);will-change:clip-path,opacity}
 
 /* ---------- match cut: Experience window -> Projects window ----------
    Both sections show the same object — a mac window with three dots. Until now
@@ -475,6 +660,14 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 @keyframes keyClick{0%{transform:scale(1)}35%{transform:scale(.9) translateY(2px)}100%{transform:scale(1) translateY(0)}}
 .key-label.click{animation:keyClick .22s cubic-bezier(.34,1.56,.64,1)}
 .key-note{font-size:13px;color:rgb(var(--ink) / .62);margin-top:7px}
+.kb-sound{margin-top:16px;display:inline-flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:999px;
+  border:1px solid rgb(var(--ink) / .12);background:none;color:rgb(var(--ink) / .5);font:inherit;font-size:11.5px;letter-spacing:.01em;cursor:pointer;
+  transition:color .25s,border-color .25s}
+.kb-sound:hover{color:rgb(var(--ink) / .85);border-color:rgb(var(--ink) / .25)}
+.kb-sound:focus-visible{outline:2px solid rgb(var(--ink) / .5);outline-offset:3px}
+.kb-sound .kb-mute{display:none}
+.kb-sound.off .kb-mute{display:inline}
+.kb-sound.off .kb-wave{display:none}
 
 /* ---------- section exits ---------- */
 /* Every section animated IN and then simply scrolled away. This gives each a
@@ -556,15 +749,15 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    band across the middle instead measures 3.32, i.e. the painting costs the
    copy essentially nothing, while still reading strongly top and bottom. */
 .art-plate::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,
-  rgb(var(--paper) / 0) 0%,rgb(var(--paper) / .65) 12%,rgb(var(--paper) / .92) 26%,
-  rgb(var(--paper) / .92) 76%,rgb(var(--paper) / .55) 90%,rgb(var(--paper) / 0) 100%)}
+  rgb(var(--paper) / 0) 0%,rgb(var(--paper) / .55) 12%,rgb(var(--paper) / .8) 26%,
+  rgb(var(--paper) / .8) 76%,rgb(var(--paper) / .45) 90%,rgb(var(--paper) / 0) 100%)}
 
 /* .62 -> .46. The Magpie is the palest of the three paintings, which is why it
    carried the highest peak, but Experience is also the most READING-heavy
    section on the page — a long sentence at 45% black — and the backdrop was
    competing with it. Still above Projects (.32) and Stack (.30), because a
    high-key painting needs more opacity than they do to register at all. */
-.art-plate[data-art-for="experience"]{--img:url('uploads/monet-the-magpie-graded.jpg');--soft:url('uploads/monet-the-magpie-soft.jpg');--pos:50% 44%;--peak:.46}
+.art-plate[data-art-for="experience"]{--img:url('uploads/monet-the-magpie-graded.jpg');--soft:url('uploads/monet-the-magpie-soft.jpg');--pos:50% 44%;--peak:.5}
 /* the keyboard is a bright 3D render floating on white and sits dead centre,
    so this one is held back harder and its veil band is widened below */
 /* Projects is the busiest section on the page and the mockups have to stay
@@ -577,11 +770,21 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    big soft masses, so their silhouettes still read at 5px, where the Poplars'
    fine verticals are gone by 3px. Held right back (.62 -> .32) so the mockups
    are unambiguously the subject. */
-.art-plate[data-art-for="projects"]{--img:url('uploads/monet-grainstacks-graded.jpg');--soft:url('uploads/monet-grainstacks-soft.jpg');--pos:50% 52%;
-  --peak:.32}
-.art-plate[data-art-for="projects"]::after{background:linear-gradient(180deg,
-  rgb(var(--paper) / .16) 0%,rgb(var(--paper) / .46) 6%,rgb(var(--paper) / .72) 16%,
-  rgb(var(--paper) / .72) 84%,rgb(var(--paper) / .44) 93%,rgb(var(--paper) / .18) 100%)}
+/* 2026-12-05: "the painting can't be seen properly". It was a 5px-blurred copy
+   at .32 under a 72% white band — about 9% of the painting reached the screen.
+   Now: a SHARP bake with a little more colour (monet-grainstacks-sharp.jpg),
+   a higher peak, and the veil is no longer a full-width band but a pool behind
+   the window only, so the haystacks read clearly around it while the window
+   still sits on calm ground. */
+/* Round 10: Monet's Snow at Argenteuil (1875), user's pick. Rejected before it:
+   Grainstacks, Hokusai's Red Fuji (too graphic), Whistler's Nocturne (too blue,
+   then "too sharp" even greyed). The backdrops must be soft, brushy and near-
+   white like the Magpie; this one is graded to its exact numbers (_bake_r10.py). */
+.art-plate[data-art-for="projects"]{--img:url('uploads/monet-snow-argenteuil-graded.jpg');--soft:url('uploads/monet-snow-argenteuil-soft.jpg');--pos:50% 50%;
+  --peak:.55}
+/* held back to Experience's strength: a faint white field, not a picture */
+.art-plate[data-art-for="projects"]::after{background:radial-gradient(ellipse 62% 56% at 50% 47%,
+  rgb(var(--paper) / .6) 0%,rgb(var(--paper) / .5) 45%,rgb(var(--paper) / .25) 82%,rgb(var(--paper) / .15) 100%)}
 /* Monet's Poplars on the Epte: a row of identical verticals repeating into the
    distance — a literal stack — and its trunks frame the keyboard sitting centre
    screen instead of clashing with it. No figures. The canvas is square, so a
@@ -600,11 +803,19 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    reads busier, not calmer, than the sharp image. Opacity alone is what works.
    Taken further down to .30 to match Projects; still sharp, because at this
    opacity a blur floor leaves literally nothing but a grey cast. */
-.art-plate[data-art-for="stack"]{--img:url('uploads/monet-poplars-graded.jpg');--soft:url('uploads/monet-poplars-soft.jpg');--pos:50% 30%;
-  --peak:.30}
+/* Round 4: the Poplars read badly behind the keyboard and were replaced by
+   Monet's Morning on the Seine near Giverny (1897; The Met, CC0). A calm,
+   horizontal river scene that holds still behind a 3D object. Baked by
+   scratchpad bake_seine.py with a lighter desaturation than the other plates:
+   it is already misty, and stripping its blue-rose colour leaves grey fog. */
+/* Round 8: Morning on the Seine replaced by Turner's Norham Castle, Sunrise
+   (c. 1845, Tate), user's pick. Almost abstract light, so the keyboard is the
+   only hard-edged thing on screen. */
+.art-plate[data-art-for="stack"]{--img:url('uploads/turner-norham-graded.jpg');--soft:url('uploads/turner-norham-soft.jpg');--pos:50% 46%;
+  --peak:.78}
 .art-plate[data-art-for="stack"]::after{background:linear-gradient(180deg,
-  rgb(var(--paper) / 0) 0%,rgb(var(--paper) / .42) 9%,rgb(var(--paper) / .72) 20%,
-  rgb(var(--paper) / .72) 82%,rgb(var(--paper) / .38) 93%,rgb(var(--paper) / 0) 100%)}
+  rgb(var(--paper) / 0) 0%,rgb(var(--paper) / .14) 9%,rgb(var(--paper) / .3) 20%,
+  rgb(var(--paper) / .3) 82%,rgb(var(--paper) / .12) 93%,rgb(var(--paper) / 0) 100%)}
 
 /* The plates' dark variants. Only --img/--soft swap: the veil, the peak, the
    parallax and the focus cross-fade are all theme-agnostic because the veil is
@@ -614,9 +825,33 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 :root[data-theme="dark"] .art-plate[data-art-for="experience"]{
   --img:url('uploads/monet-the-magpie-graded-dark.jpg');--soft:url('uploads/monet-the-magpie-soft-dark.jpg')}
 :root[data-theme="dark"] .art-plate[data-art-for="projects"]{
-  --img:url('uploads/monet-grainstacks-graded-dark.jpg');--soft:url('uploads/monet-grainstacks-soft-dark.jpg')}
+  --img:url('uploads/monet-snow-argenteuil-graded-dark.jpg');--soft:url('uploads/monet-snow-argenteuil-soft-dark.jpg')}
 :root[data-theme="dark"] .art-plate[data-art-for="stack"]{
-  --img:url('uploads/monet-poplars-graded-dark.jpg');--soft:url('uploads/monet-poplars-soft-dark.jpg')}
+  --img:url('uploads/turner-norham-graded-dark.jpg');--soft:url('uploads/turner-norham-soft-dark.jpg')}
+
+/* the brushed-in Experience painting (brush-reveal.js) replaces the plate's
+   two CSS layers once its texture has loaded; until then, and anywhere WebGL is
+   missing, the ordinary cross-fade is what you see */
+.art-brush{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);display:block}
+.art-plate.brush::before,.art-plate.brush .art-soft{display:none}
+
+/* ---------- placards ----------
+   The paintings are hung, so they are labelled the way a gallery labels them:
+   artist, then title in italics and the year, small, low in a corner, with a
+   short rule above. Bottom LEFT, because every section's own content is centred
+   and the contact links own the bottom right. */
+.placard{position:fixed;left:56px;bottom:30px;z-index:1;pointer-events:none;--p:0;opacity:var(--p);
+  display:flex;flex-direction:column;gap:2px;padding-top:9px;font-size:11.5px;line-height:1.35;letter-spacing:.01em;
+  color:rgb(var(--ink) / .5);transform:translateY(calc(6px * (1 - var(--p))))}
+.placard::before{content:'';position:absolute;top:0;left:0;width:22px;height:1px;background:rgb(var(--ink) / .3)}
+.pl-artist{font-weight:500;color:rgb(var(--ink) / .62)}
+.pl-title em{font-style:italic}
+/* contact is pinned and always dark; its label sits top-right, clear of the
+   links and the footer */
+.placard-contact{position:absolute;left:auto;right:56px;bottom:auto;top:clamp(40px,7vh,96px);z-index:1;
+  align-items:flex-end;text-align:right;color:rgba(244,242,238,.55)}
+.placard-contact::before{left:auto;right:0;background:rgba(244,242,238,.35)}
+.placard-contact .pl-artist{color:rgba(244,242,238,.7)}
 
 #experience,#projects,#stack{position:relative;z-index:1}
 
@@ -682,10 +917,76 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 .footer-row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid rgba(244,242,238,.22);padding:16px 56px 22px;gap:24px;--p:0;opacity:var(--p);transition:opacity .12s linear}
 .footer-note{font-size:12.5px;color:rgba(244,242,238,.68)}
 
+/* ---------- phones ----------
+   Every rule here is about one fact: below ~640px nothing can sit BESIDE
+   anything else, so whatever floated in a corner (the nav words, the cord, the
+   section labels, the painting placards) has to get out of the content's way
+   rather than overlap it. */
 @media (max-width:640px){
-  #nav-inner,.section-stage,.projects-pin,.case-body,.case-topbar{padding-left:24px;padding-right:24px}
+  #nav-inner,.section-stage,.projects-pin{padding-left:24px;padding-right:24px}
+  /* four words in 375px: tighter, and they own the right; the cord moves to the
+     very left edge so it never hangs through a word */
+  #nav-inner{height:60px;padding-left:20px;padding-right:20px}
+  #nav .nav-links{gap:17px;font-size:13.5px}
+  #cord{left:-46px}
+  /* the section label is part of the flow instead of floating over the copy */
+  .rail-col-only{position:relative;top:auto;left:auto;width:100%;margin-bottom:34px}
+  .section-stage{flex-direction:column;align-items:stretch;justify-content:center;padding-top:88px;padding-bottom:72px}
+  #experience{justify-content:flex-start}
+  .exp-copy{font-size:21px;line-height:1.5}
+  .exp-block{gap:28px}
+  .exp-meta-box{padding:20px 22px 22px}
+  .exp-meta-text{font-size:15px;line-height:1.62}
+  .exp-meta-note{font-size:16px;padding-top:16px}
+  .projects-sticky{flex-direction:column;justify-content:center}
+  .projects-sticky .rail-col-only{position:absolute;top:88px;left:24px;width:auto;margin:0}
+  .active-title{font-size:19px}
+  .tech-keyboard-el{width:100%;height:min(42vh,340px)}
+  .stack-caption{margin-top:26px}
+  /* placards would sit on the copy at this width; the contact one stays, it
+     has the whole sky to itself */
+  .placard:not(.placard-contact){display:none}
+  .placard-contact{right:24px;top:72px}
+  /* portrait crops the sunrise down to its left third, which is just boats:
+     move the window over so the sun and its reflection stay in frame */
+  .contact-art::before,.contact-soft{background-position:56% 42%}
   .contact-floor{flex-direction:column;align-items:flex-start;padding:0 24px 40px;gap:28px}
   .contact-links{align-items:flex-start}
   .contact-link{align-items:flex-start;text-align:left}
   .footer-row{padding:14px 24px 20px}
 }
+
+/* the cord belongs to the page, not to a case: it would hang over the case's top bar */
+body:has(.case-overlay:not([hidden])) #cord{visibility:hidden}
+
+/* ink-reveal.js: the canvas draws the painting AND reproduces the veil band
+   itself (so the ink can sit above the veil at full strength). The plate's own
+   veil and peak therefore step aside while it is in charge. */
+.art-plate.ink{opacity:calc(var(--p) * var(--adapt))}
+.art-plate.ink::after{display:none}
+
+/* MORE PAINTING (round 5): the user wanted the backdrops clearly visible in
+   both themes. Light peaks went up and the veils down above. A dark painting
+   over a near-black page reads far weaker than the same opacity over white,
+   so dark gets its own, higher peaks on top of that. */
+:root[data-theme="dark"] .art-plate[data-art-for="experience"]{--peak:.4}  /* .72 -> .58 (r11) -> .48 (r12) -> .4 (r13): further back in dark */
+:root[data-theme="dark"] .art-plate[data-art-for="projects"]{--peak:.7}
+:root[data-theme="dark"] .art-plate[data-art-for="stack"]{--peak:.9}
+
+/* LOADING (round 9). A painting is fetched only once its section is about a
+   screen away (.near, set by script.js and never removed, so nothing is
+   decoded twice), and the project screenshots only once you start scrolling
+   (:root.shots-on). Before this the first load pulled every painting in BOTH
+   themes plus all the screenshots: ~3.5 MB before anything was visible. */
+.art-plate:not(.near)::before,.art-plate:not(.near) .art-soft{background-image:none}
+.contact-art:not(.near)::before,.contact-art:not(.near) .contact-soft{background-image:none}
+:root:not(.shots-on) .shot,:root:not(.shots-on) .matchcut-to,:root:not(.shots-on) .dock-app-shot{background-image:none!important}
+
+/* round 12: the Experience window stands off the painting. Dark mode needs a
+   real shadow (a soft black drop under it), light mode just a touch more. */
+.exp-win{box-shadow:0 30px 60px -30px rgb(var(--shade) / .42),0 8px 20px -12px rgb(var(--shade) / .28)}
+:root[data-theme="dark"] .exp-win{box-shadow:0 34px 80px -18px rgb(0 0 0 / .78),0 12px 28px -10px rgb(0 0 0 / .6),0 0 0 1px rgb(0 0 0 / .35)}
+
+/* round 13: the halo behind the project title read as a glow on the white
+   page. Light mode drops it (the weight and ink carry it); dark keeps it. */
+:root:not([data-theme="dark"]) .active-title{text-shadow:none}
