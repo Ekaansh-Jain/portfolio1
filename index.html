@@ -36,7 +36,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <!-- the remembered theme is set BEFORE the stylesheet loads, so only that
-     theme's paintings are fetched and there is no flash of the light page -->
+     theme's paintings are fetched and there is no flash of the light page
+     CSP: vercel.json allows this script by its sha256 hash. If you change
+     even one character of it, update the hash there or it will be blocked. -->
 <script>try{if(localStorage.getItem('ej-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 <script src="tech-keyboard.js" defer></script>
@@ -208,14 +210,6 @@
         <a href="https://github.com/Ekaansh-Jain" target="_blank" rel="noopener" class="contact-link">
           <span class="contact-link-name">GitHub</span>
           <span class="contact-link-note">see the code</span>
-        </a>
-        <a href="https://linkedin.com/in/ekaansh-jain13" target="_blank" rel="noopener" class="contact-link">
-          <span class="contact-link-name">LinkedIn</span>
-          <span class="contact-link-note">let's connect</span>
-        </a>
-        <a href="uploads/ekaanshjain_resume.pdf" target="_blank" class="contact-link">
-          <span class="contact-link-name">R&eacute;sum&eacute;</span>
-          <span class="contact-link-note">download PDF</span>
         </a>
       </div>
     </div>

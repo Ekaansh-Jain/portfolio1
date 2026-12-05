@@ -451,7 +451,9 @@
     root.style.setProperty('--vt-r', Math.round(R) + 'px');
     root.dataset.vt = next === 'dark' ? 'off' : 'on';
     const t = document.startViewTransition(() => { applyThemeNow(next); settle(); });
-    t.finished.finally(() => { delete root.dataset.vt; });
+    // a second pull mid-transition skips the first: expected, not an error
+    t.ready.catch(() => {});
+    t.finished.catch(() => {}).finally(() => { delete root.dataset.vt; });
   }
   function currentTheme() {
     return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
