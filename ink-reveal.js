@@ -279,7 +279,7 @@ void main(){
 
   /* ---------- progress: a target from the scroll, a glide toward it ---------- */
   const TAU = 0.11;                 // seconds; the glide's time constant
-  let target = 0, progress = 0, lastT = 0;
+  let target = 0, progress = 0, lastT = 0, booted = false;
   let drawn = -1, drawnY = -1, dirty = true, raf = 0;
   const brk = p => { const t = Math.min(1, Math.max(0, (p - 0.015) / 0.16)); return t * t * (3 - 2 * t); };
 
@@ -345,6 +345,12 @@ void main(){
     // the ink on the letters this frame (the hero's dolly moves NOW; ink
     // drawn a frame late trails the letters)
     set(p) {
+      /* THE FIRST VALUE IS LANDED, NOT GLIDED TO (2026-12-06). progress
+         starts at 0, so a reload in the middle of the transition used to
+         play the ink from the beginning up to where the page actually was:
+         half a second of the name smearing apart on every refresh, on top
+         of the boot. The glide is for a scroll; a page load is not one. */
+      if (!booted) { booted = true; this.jump(p); return; }
       target = Math.max(0, Math.min(1, p));
       if (target !== progress) {
         if (raf) { cancelAnimationFrame(raf); raf = 0; }

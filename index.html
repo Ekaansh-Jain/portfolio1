@@ -54,13 +54,13 @@
       <a href="#projects">Projects</a>
       <a href="#stack">Stack</a>
       <a href="#contact">Contact</a>
+      <a href="uploads/ekaanshjain_resume.pdf" download="Ekaansh-Jain-Resume.pdf" class="nav-resume">Résumé<span class="dl-arrow" aria-hidden="true">&darr;</span></a>
     </div>
   </div>
   <div id="progress"></div>
 </div>
 
 <!-- CASE STUDY OVERLAY -->
-<div id="shot-lightbox" class="shot-lightbox" hidden role="dialog" aria-label="Full-size screenshot"><img alt=""><div class="shot-lightbox-hint">Click anywhere or press Esc to close</div></div>
 <div id="case-overlay" class="case-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="case-title">
   <div class="case-topbar">
     <nav class="case-links">
@@ -70,10 +70,9 @@
     </nav>
   </div>
   <header class="case-head">
-    <div class="case-kicker"><span id="case-date"></span><span class="case-sep"></span><span id="case-note"></span></div>
     <h1 id="case-title" class="case-title"></h1>
     <p id="case-summary" class="case-summary"></p>
-    <dl id="case-stats" class="case-stats"></dl>
+    <div class="case-stats-wrap"><span id="case-date" class="case-when"></span><dl id="case-stats" class="case-stats"></dl></div>
   </header>
   <div class="case-stage">
     <div class="case-stage-art" aria-hidden="true"></div>
@@ -92,9 +91,13 @@
     <a id="case-gh" href="#" target="_blank" rel="noopener" class="case-gh" hidden></a>
   </div>
   <button id="case-next" class="case-next" type="button">
-    <span class="case-next-head"><span class="case-next-label">Next project</span><span id="case-next-title" class="case-next-title"></span><span class="case-next-cta" aria-hidden="true">&rarr;</span></span>
+    <span class="case-next-head"><span class="case-next-label">Next project</span><span class="case-next-cta" aria-hidden="true">&rarr;</span></span>
     <span class="case-next-peek" aria-hidden="true"><span class="case-win case-win-sm"><span class="macwin-bar"><span class="dot dot-red"></span><span class="dot dot-yellow"></span><span class="dot dot-green"></span><span id="case-next-slug" class="macwin-slug"></span><span class="macwin-spacer"></span></span><span id="case-next-shot" class="case-next-shot"></span></span></span>
   </button>
+  <div id="case-end" class="case-end" hidden>
+    <p class="case-end-note">That's all of them.</p>
+    <button id="case-back" class="case-back" type="button">Back to projects <span aria-hidden="true">&uarr;</span></button>
+  </div>
 </div>
 
 <!-- HERO -->
@@ -207,6 +210,10 @@
         <a href="https://github.com/Ekaansh-Jain" target="_blank" rel="noopener" class="contact-link">
           <span class="contact-link-name">GitHub</span>
           <span class="contact-link-note">see the code</span>
+        </a>
+        <a href="uploads/ekaanshjain_resume.pdf" download="Ekaansh-Jain-Resume.pdf" class="contact-link">
+          <span class="contact-link-name">Résumé<span class="dl-arrow" aria-hidden="true">&darr;</span></span>
+          <span class="contact-link-note">latest, PDF</span>
         </a>
       </div>
     </div>

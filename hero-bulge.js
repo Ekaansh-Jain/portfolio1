@@ -374,6 +374,7 @@
 
   function onScroll() {
     const p = Math.min(1, (window.scrollY || 0) / (window.innerHeight || 1));
+    if (pendingLayout && p < 1) layout();
     // a gesture is in flight until 140ms after the last scroll event; the loop
     // is handed back at idle, with `spread` resynced so it picks up exactly
     // where the drift left it
@@ -496,7 +497,13 @@
     let resizeTimer = 0;
     window.addEventListener('resize', () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(layout, 100);
+      /* a phone's address bar resizes the window all through a scroll; once
+         the hero is off screen there is nothing to rebuild the texture for,
+         so the rebuild waits until the hero comes back (onScroll / frame) */
+      resizeTimer = setTimeout(() => {
+        if ((window.scrollY || 0) > (window.innerHeight || 1) * 1.05) { pendingLayout = true; return; }
+        layout();
+      }, 100);
     });
 
     /* The old reveal slid the whole WebGL canvas up 42px and faded it, while
@@ -511,7 +518,11 @@
        the intro simply starts it wide and eases it to zero. The letters
        converge into place. It costs one extra uniform per frame, no layer
        transform at all, and the tag is staggered to land just after them. */
-    const startedAtTop = (window.scrollY || 0) < 8;
+    // a reload or back/forward boots with no overture (see `quiet` in script.js)
+    let navKind = '';
+    try { const n = performance.getEntriesByType('navigation')[0]; navKind = n ? n.type : ''; } catch (e) {}
+    const reloaded = navKind === 'reload' || navKind === 'back_forward';
+    const startedAtTop = (window.scrollY || 0) < 8 && !reloaded;
     host.style.opacity = '0';
     host.style.transition = 'opacity .55s cubic-bezier(.16,1,.3,1)';
     if (startedAtTop) {
@@ -523,7 +534,8 @@
       // the tag lands once the letters have essentially converged
       setTimeout(() => document.body.classList.add('hero-in'), 620);
     } else {
-      // deep-linked or restored mid-page: no overture, just be there
+      // deep-linked, reloaded or restored mid-page: no overture, just be there
+      host.style.transition = '';
       host.style.opacity = '1';
       document.body.classList.add('hero-in');
     }

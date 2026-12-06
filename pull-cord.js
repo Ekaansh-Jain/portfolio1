@@ -176,24 +176,61 @@
     c.globalAlpha = 1;
   }
 
-  // the LED: a frosted half-dome in the bell's mouth, lit at `led` (0..1)
+  /* THE LIGHT (2026-12-06, "looks cartoonish"). It was an amber half-dome
+     stuck under the bell inside a round orange halo: a sticker, not a light.
+     A real small pendant shows three things, and only these:
+       1. its OPENING lit: a flat, nearly white diffuser seen almost edge-on,
+          warm (about 2700K) only at its edges, never saturated orange;
+       2. a little of that light caught on the inside of the rim;
+       3. in a dark room, light FALLING: a soft beam that widens downward.
+     Nothing glows around the bell itself, because light leaves through the
+     opening. By day (L .45) the beam is invisible against the white page,
+     which is also true of a lamp switched on at noon. */
   function drawLed() {
-    const L = led, y = LED_Y, r = LED_W / 2;
-    const R = 16 + 10 * L;
-    const h = ctx.createRadialGradient(0, y + 0.5, 0.5, 0, y + 0.5, R);
-    h.addColorStop(0, `rgba(255,190,110,${0.55 * L})`);
-    h.addColorStop(0.3, `rgba(255,170,90,${0.18 * L})`);
-    h.addColorStop(1, 'rgba(255,160,80,0)');
-    ctx.fillStyle = h;
-    ctx.fillRect(-R, y + 0.5 - R, R * 2, R * 2);
-    const g = ctx.createRadialGradient(0, y + 0.2, 0.2, 0, y + 0.4, r + 0.4);
-    g.addColorStop(0, `rgba(255,250,232,${0.75 + 0.25 * L})`);
-    g.addColorStop(0.5, `rgba(255,214,150,${0.7 + 0.3 * L})`);
-    g.addColorStop(1, `rgba(236,160,84,${0.6 + 0.4 * L})`);
+    const L = led, hw = BELL_W / 2, y = BELL_H - 0.4;
+    const rx = hw - 1.5, ry = 1.25;
     ctx.save();
-    ctx.shadowColor = `rgba(255,190,110,${0.9 * L})`; ctx.shadowBlur = 5 * L;
+    // 3. the beam: an ellipse stretched downward, stronger near the source
+    const beam = L * L;
+    if (beam > 0.02) {
+      /* a faint warm POOL, not a cone (2026-12-06: the cone read as "a
+         triangle of white"). One wide ellipse centred a little below the
+         opening, warm rather than white, with a long smooth falloff and no
+         straight edge anywhere, so it reads as lit air, not as a shape. */
+      const top = y + 0.6;
+      ctx.save();
+      ctx.translate(0, y + 12);
+      ctx.scale(1, 0.85);
+      const PR = 30;
+      const pool = ctx.createRadialGradient(0, -6, 0, 0, 0, PR);
+      pool.addColorStop(0, `rgba(255,206,150,${0.12 * beam})`);
+      pool.addColorStop(0.3, `rgba(255,198,140,${0.065 * beam})`);
+      pool.addColorStop(0.6, `rgba(255,190,130,${0.022 * beam})`);
+      pool.addColorStop(1, 'rgba(255,186,124,0)');
+      ctx.fillStyle = pool;
+      ctx.beginPath(); ctx.arc(0, 0, PR, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // the brightest light is right under the opening
+      ctx.save();
+      ctx.translate(0, top); ctx.scale(1, 0.55);
+      const n = ctx.createRadialGradient(0, 0, 0, 0, 0, rx + 4);
+      n.addColorStop(0, `rgba(255,240,215,${0.30 * beam})`);
+      n.addColorStop(1, 'rgba(255,230,200,0)');
+      ctx.fillStyle = n;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx + 4, rx + 4, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    // 2. the inside of the rim, lit from below: a hairline arc at the lip
+    ctx.strokeStyle = `rgba(255,222,180,${0.55 * L})`;
+    ctx.lineWidth = 0.55;
+    ctx.beginPath(); ctx.ellipse(0, y - 0.1, rx + 0.9, ry + 0.35, 0, Math.PI, Math.PI * 2); ctx.stroke();
+    // 1. the diffuser: near white in the middle, warm at the edge
+    const g = ctx.createRadialGradient(0, y, 0, 0, y, rx);
+    g.addColorStop(0, `rgba(255,252,244,${0.55 + 0.45 * L})`);
+    g.addColorStop(0.6, `rgba(255,238,212,${0.45 + 0.45 * L})`);
+    g.addColorStop(1, `rgba(244,200,150,${0.35 + 0.4 * L})`);
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.ellipse(0, y, r, r * 0.62, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -382,7 +419,14 @@
     if (reduce) led = ledT;
     buildSprites(); draw(); wake();
   });
-  window.addEventListener('resize', () => { layout(); reset(); wake(); }, { passive: true });
+  // The cord's canvas is a fixed size, so the only resize that matters is a
+  // change of pixel ratio (a window dragged to another screen, a zoom). A
+  // phone fires resize every time its address bar slides in or out, and
+  // resetting on those snapped the cord straight mid-swing as you scrolled.
+  window.addEventListener('resize', () => {
+    if (Math.min(window.devicePixelRatio || 1, 2) === dpr) return;
+    layout(); reset(); wake();
+  }, { passive: true });
 
   layout(); reset();
   if (reduce) { draw(); }

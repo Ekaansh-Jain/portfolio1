@@ -25,6 +25,28 @@
     } catch (e) {}
   }
 
+  /* NO ANIMATION ON A REFRESH (2026-12-06). A reload replayed the whole
+     overture (the name assembling, the nav arriving, every reveal on screen
+     at once) on top of the boot work, and that pile-up was the stutter. On a
+     reload or back/forward the page now boots `quiet`: html.quiet switches
+     every CSS transition and animation off, so things are simply THERE, and
+     hero-bulge.js skips its intro by the same test. The class comes off once
+     the boot has settled, so scrolling afterwards animates as usual.
+     quiet(ms) is reused by the nav jumps: they land with everything already
+     in place instead of the section playing its entrance after the jump. */
+  const NAV_KIND = (() => {
+    try { const n = performance.getEntriesByType && performance.getEntriesByType('navigation')[0]; return n ? n.type : ''; }
+    catch (e) { return ''; }
+  })();
+  const RELOADED = NAV_KIND === 'reload' || NAV_KIND === 'back_forward';
+  let quietT = 0;
+  function quiet(ms) {
+    document.documentElement.classList.add('quiet');
+    clearTimeout(quietT);
+    quietT = setTimeout(() => document.documentElement.classList.remove('quiet'), ms);
+  }
+  if (RELOADED) document.documentElement.classList.add('quiet');
+
   const CASES = [
     {
       title: 'Multi-Agent UTM Drone Conflict Resolution',
@@ -461,6 +483,15 @@
 
      The fix for uneven scrolling is to make the frames cheap, not to interpose
      an interpolator. See the backdrop bake in style.css. */
+  /* NAV CLICKS JUMP (2026-12-06, "very laggy"). A smooth scroll from the hero
+     to Contact runs every scroll-driven effect on the page on the way: the ink,
+     the match cut, the carousel, the dispersal, the keyboard. The nav now
+     lands instantly, quietly: the sections it passes are never drawn and
+     the one it lands on is already in place. */
+  function jumpTo(top) {
+    quiet(450);
+    window.scrollTo({ top, behavior: 'instant' });
+  }
   function smoothTo(top) {
     window.scrollTo({ top, behavior: 'smooth' });
   }
@@ -590,8 +621,9 @@
     const i = Math.max(0, state.caseIndex);
     const c = CASES[i], n = CASES[(i + 1) % CASES.length];
     $('#case-title').textContent = c.title;
+    // decluttered (2026-12-06): the line above the title is gone; its date
+    // sits on the stats rule, and its headline only repeated the stats
     $('#case-date').textContent = c.date;
-    $('#case-note').textContent = c.headline;
     $('#case-summary').textContent = c.summary || '';
     $('#case-stats').innerHTML = (c.stats || []).map(([v, l]) =>
       '<div class="case-stat"><dt>' + esc(v) + '</dt><dd>' + esc(l) + '</dd></div>').join('');
@@ -612,9 +644,17 @@
       gh.classList.add('case-gh-disabled');
       gh.textContent = c.repoNote;
     } else gh.hidden = true;
-    $('#case-next-title').textContent = n.title;
+    /* NO LOOP (2026-12-06). The last project used to peek at the first one.
+       It now ends: the peek gives way to "Back to projects", and the top bar
+       drops Next on the last page and Previous on the first. */
+    const last = i === CASES.length - 1;
+    $('#case-next').hidden = last;
+    $('#case-end').hidden = !last;
+    $('#case-prev').hidden = i === 0;
+    $('#case-next-top').hidden = last;
+    $('#case-next').setAttribute('aria-label', 'Next project: ' + n.title);
     $('#case-next-slug').textContent = n.slug;
-    paintShot($('#case-next-shot'), n);
+    if (!last) paintShot($('#case-next-shot'), n);
   }
 
   // the shared-element morph; plain swap where view transitions are missing
@@ -668,12 +708,16 @@
 
   $('#case-close').addEventListener('click', closeCase);
   $('#case-dot-close').addEventListener('click', closeCase);
-  const stepCase = d => morph(() => showCase((Math.max(0, state.caseIndex) + d + CASES.length) % CASES.length), null, null);
+  const stepCase = d => {
+    const to = Math.max(0, state.caseIndex) + d;
+    if (to < 0 || to >= CASES.length) return;
+    morph(() => showCase(to), null, null);
+  };
+  $('#case-back').addEventListener('click', closeCase);
   $('#case-prev').addEventListener('click', () => stepCase(-1));
   $('#case-next-top').addEventListener('click', () => stepCase(1));
   document.addEventListener('keydown', e => {
     if (state.caseIndex < 0) return;
-    if (!lightbox.hidden) { if (e.key === 'Escape') closeLightbox(); return; }
     if (e.key === 'Escape') closeCase();
     else if (e.key === 'ArrowRight') stepCase(1);
     else if (e.key === 'ArrowLeft') stepCase(-1);
@@ -686,7 +730,7 @@
     caseTop.style.pointerEvents = f < 0.05 ? 'none' : '';
   }, { passive: true });
   $('#case-next').addEventListener('click', () => {
-    const nextIdx = (Math.max(0, state.caseIndex) + 1) % CASES.length;
+    const nextIdx = Math.min(CASES.length - 1, Math.max(0, state.caseIndex) + 1);
     // the peeking window rises into place as the new page's window
     morph(() => showCase(nextIdx), $('#case-next .case-win-sm'), caseWin);
   });
@@ -719,24 +763,7 @@
     window.addEventListener('scroll', () => { if (pill.classList.contains('on') && !host.matches(':hover')) hide(); }, { passive: true });
   }
   hoverPill($('#macwin-shot'), 'View');
-  hoverPill(caseHeroEl, 'View full size');
-  // the case screenshot opens full size; click or Esc closes it
-  const lightbox = $('#shot-lightbox');
-  const closeLightbox = () => {
-    lightbox.classList.remove('in');
-    setTimeout(() => { if (!lightbox.classList.contains('in')) lightbox.hidden = true; }, 300);
-  };
-  caseHeroEl.addEventListener('click', () => {
-    const c = CASES[Math.max(0, state.caseIndex)];
-    if (!c.image) return;
-    const img = lightbox.querySelector('img');
-    img.src = c.image;
-    img.alt = c.title + ' interface';
-    lightbox.hidden = false;
-    void lightbox.offsetWidth; // commit the hidden state so the fade-in runs
-    lightbox.classList.add('in');
-  });
-  lightbox.addEventListener('click', closeLightbox);
+  // the case screenshot is just a picture now: no pill, no full-size view
   $('#dot-open').addEventListener('click', () => openCase(state.active));
   $('#dot-prev').addEventListener('click', () => goProject((state.active + NP - 1) % NP));
   $('#dot-skip').addEventListener('click', () => {
@@ -760,7 +787,7 @@
       // #experience is sticky over its runway: its arrival point is the END of
       // the runway (one spacer down), not where it is drawn while pinned
       const run = id === 'experience' && t.parentElement.classList.contains('exp-runway') ? t.parentElement : null;
-      smoothTo(id === 'top' ? 0
+      jumpTo(id === 'top' ? 0
         : run ? run.getBoundingClientRect().top + (window.scrollY || 0) + run.offsetHeight - t.offsetHeight
         : t.getBoundingClientRect().top + (window.scrollY || 0));
     });
@@ -768,7 +795,7 @@
   document.querySelectorAll('a[href="#contact"]').forEach((a) => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
-      smoothTo(document.body.scrollHeight);
+      jumpTo(document.body.scrollHeight);
     });
   });
 
@@ -778,8 +805,20 @@
   // ---------- tech keyboard hover ----------
   const keyLabelEl = $('#key-label');
   const keyNoteEl = $('#key-note');
+  /* SOUND HINT (2026-12-06). After any page load the browser holds audio
+     until the first click, tap or key press, so hovering the board is silent
+     until then. Until sound is live the caption says so; the board's sound
+     module fires `kbsound` whenever its state changes, and the caption goes
+     back to "Press a key" the moment it is. Skipped where there is no Web
+     Audio at all, or it would ask forever. */
+  const hasAudio = !!(window.AudioContext || window.webkitAudioContext);
+  const touchOnly = !!(window.matchMedia && matchMedia('(hover: none)').matches);
+  const idleLabel = () => (hasAudio && window.__kbSound && !window.__kbSound.live)
+    ? (touchOnly ? 'Tap a key to hear it' : 'Click a key to hear it')
+    : 'Press a key';
+  window.addEventListener('kbsound', () => { if (!state.tech) renderTech(); });
   function renderTech() {
-    keyLabelEl.textContent = state.tech || 'Press a key';
+    keyLabelEl.textContent = state.tech || idleLabel();
     keyNoteEl.textContent = state.tech ? TECH[state.tech] : 'Every technology here shipped in something below.';
   }
   document.addEventListener('techhover', e => {
@@ -911,48 +950,66 @@
        - it is skipped entirely for coarse pointers and reduced motion. The
          spring-back is the CSS transition on `transform`, not a second loop —
          that slight lag behind the cursor IS the magnetism. */
-  const navLinks = $$('#nav .nav-links a');
+  /* EVERY BUTTON AND LINK IS MAGNETIC (2026-12-06; it was the hero nav's
+     alone). Same feel as before: inside a radius the element drifts a
+     fraction of the way toward the cursor, and the spring-back is a CSS
+     transition, not a loop. Differences, all forced by "everywhere":
+     - it writes the `translate` PROPERTY, not `transform`. Most of these
+       elements already own their transform (the contact links' scroll
+       entrance, the nav's entrance, hover nudges), and `translate` composes
+       with it instead of overwriting it.
+     - rects can no longer be cached for life: these elements scroll. They are
+       marked dirty on scroll/resize and re-measured at most once per frame, on
+       the next pointermove, all reads before any write. The element's own
+       current pull is subtracted from its rect so the magnet never chases
+       itself.
+     - the radius grows with the element, and wide targets pull less, so a
+       two-line contact link moves as calmly as a single nav word. */
+  const MAG_SEL = '#nav .nav-links a, .case-links button, .case-gh, .contact-link, .case-next-cta, .case-back';
   const fine = !!(window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches);
-  const MAG_R = 82;    // radius of influence, px
-  const MAG_P = 0.32;  // fraction of the offset the word travels
-  let navRects = [];
-  let magRaf = 0, magX = 0, magY = 0, magOn = false;
+  const MAG_R = 82;    // base radius of influence, px
+  const MAG_P = 0.32;  // fraction of the offset a small target travels
+  const magEls = $$(MAG_SEL);
+  let magRects = null;
+  let magRaf = 0, magX = -1e4, magY = -1e4, magOn = false;
 
-  function measureNav() {
-    navRects = navLinks.map(a => {
-      const r = a.getBoundingClientRect();
-      return { cx: r.left + r.width / 2, cy: r.top + r.height / 2 };
+  function measureMag() {
+    magRects = magEls.map(el => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return null;
+      const t = (getComputedStyle(el).translate || '').split(' ');
+      const ox = parseFloat(t[0]) || 0, oy = parseFloat(t[1]) || 0;
+      const big = Math.max(r.width, r.height);
+      return { cx: r.left + r.width / 2 - ox, cy: r.top + r.height / 2 - oy,
+        R: Math.max(MAG_R, big * 0.5 + 36), P: r.width > 140 ? 0.18 : MAG_P };
     });
   }
   function magnetise() {
     magRaf = 0;
-    if (navRects.length !== navLinks.length) measureNav();
-    for (let i = 0; i < navLinks.length; i++) {
-      const r = navRects[i];
-      if (!r) continue;
-      const dx = magX - r.cx, dy = magY - r.cy;
+    if (!magRects) measureMag();
+    const inCase = state.caseIndex >= 0;
+    for (let i = 0; i < magEls.length; i++) {
+      const el = magEls[i], r = magRects[i];
+      const live = magOn && r && (!inCase || overlay.contains(el));
+      const dx = r ? magX - r.cx : 0, dy = r ? magY - r.cy : 0;
       const d = Math.hypot(dx, dy);
-      if (magOn && d < MAG_R) {
-        const k = (1 - d / MAG_R) * MAG_P;
-        navLinks[i].style.transform = 'translate(' + (dx * k).toFixed(2) + 'px,' + (dy * k).toFixed(2) + 'px)';
-      } else if (navLinks[i].style.transform) {
-        navLinks[i].style.transform = '';
+      if (live && d < r.R) {
+        const k = (1 - d / r.R) * r.P;
+        el.style.translate = (dx * k).toFixed(2) + 'px ' + (dy * k).toFixed(2) + 'px';
+      } else if (el.style.translate) {
+        el.style.translate = '';
       }
     }
   }
-  if (fine && !reduceMotion && navLinks.length) {
-    /* Measured when the entrance actually lands, not on a guessed timer. Each
-       word re-measures as it finishes arriving, so the last one leaves the
-       cache correct; a rect taken mid-entrance would be off by the animation's
-       own translate. The timeout is only a backstop for the case where the
-       animation never runs at all. */
-    navLinks.forEach(a => a.addEventListener('animationend', measureNav));
-    setTimeout(measureNav, 1800);
-    window.addEventListener('resize', measureNav, { passive: true });
+  if (fine && !reduceMotion && magEls.length) {
+    // the spring-back is each element's `translate` transition, in style.css
+    const dirty = () => { magRects = null; };
+    window.addEventListener('scroll', dirty, { passive: true });
+    window.addEventListener('resize', dirty, { passive: true });
+    overlay.addEventListener('scroll', dirty, { passive: true });
+    document.addEventListener('animationend', dirty);
     window.addEventListener('pointermove', (e) => {
-      // the nav is the hero's; past it there is nothing to attract
-      magOn = (window.scrollY || 0) < (window.innerHeight || 1) * 0.62;
-      if (!magOn && !navLinks[0].style.transform) return;
+      magOn = true;
       magX = e.clientX; magY = e.clientY;
       if (!magRaf) magRaf = requestAnimationFrame(magnetise);
     }, { passive: true });
@@ -1456,11 +1513,34 @@
   ['wheel', 'touchstart', 'keydown'].forEach(ev =>
     window.addEventListener(ev, () => { if (settling) cancelSettle(); }, { passive: true })
   );
+  /* A FINGER ON THE GLASS IS NOT IDLE. The settle runs after 140ms without a
+     scroll event, and a finger that drags, pauses and keeps holding produces
+     exactly that: the page used to glide off under a finger still touching it.
+     While any touch is down the settle waits; lifting the finger re-arms the
+     idle timer, so a release with no momentum settles 140ms later and a flick
+     settles once its momentum has run out. */
+  let touching = 0;
+  window.addEventListener('touchstart', (e) => { touching = e.touches.length; clearTimeout(settleTimer); settleTimer = null; }, { passive: true });
+  const touchOff = (e) => {
+    touching = e.touches.length;
+    if (touching || settling) return;
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => { settleTimer = null; settleBoundary(); lastSettleY = window.scrollY || 0; }, 140);
+  };
+  window.addEventListener('touchend', touchOff, { passive: true });
+  window.addEventListener('touchcancel', touchOff, { passive: true });
 
   function settleBoundary() {
     if (settling || reduceMotion || state.caseIndex >= 0) return;
     const vh = window.innerHeight || 1;
     const y = window.scrollY || 0;
+    /* NO MOVE, NO SETTLE (2026-12-06). A reload restores the scroll
+       position, and that scrollTo fires a scroll event like any other: the
+       idle timer then read "the gesture ended exactly where it started, in the
+       band" as an upward gesture and smooth-scrolled the page back to the top,
+       through the whole ink transition, while everything else was booting.
+       That was the reload glitch. A gesture that did not move asks nothing. */
+    if (Math.abs(y - lastSettleY) < 2) return;
     const down = y > lastSettleY;
     let target = -1;
     // the `lastSettleY` guards are what keep this from becoming a trap: the
@@ -1488,6 +1568,7 @@
   window.addEventListener('scroll', () => {
     if (settling) return;
     clearTimeout(settleTimer);
+    if (touching) return;
     // 'scrollend' is not everywhere yet, and even where it is, trackpad
     // momentum can fire it early — the debounce is the real idle detector
     settleTimer = setTimeout(() => {
@@ -1517,6 +1598,9 @@
         expWinDoc = null;
         onScroll();
         setupReveal();
+        // reveals land two frames after their observer fires; give them that,
+        // then let the page animate normally again
+        if (RELOADED) quiet(700);
       });
     });
   });

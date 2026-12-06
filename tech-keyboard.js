@@ -66,7 +66,13 @@
        3. release: the stem snapping back ~85ms later, quieter and brighter
      Every press varies a little in level and tone, as a real board does. */
   const Sound = (() => {
-    let ctx = null, noise = null, enabled = true, lastAt = -1, bus = null;
+    let ctx = null, noise = null, enabled = true, bus = null;
+    /* ONE GATE PER KIND (2026-12-06, "the click sometimes disappears"). All
+       three sounds shared one 12-30ms double-trigger gate, so a hover tick
+       that landed just before a press ate the press: clicking a key the
+       cursor had only just reached was silent. A click is now gated only
+       against other clicks. */
+    const lastAt = { click: -1, tick: -1, rattle: -1 };
     /* ON BY DEFAULT, every visit (round 10). A mute lasted forever in
        localStorage, so one click to try the button left the board silent on
        every later visit. Now it lasts for the tab, and the stale key goes. */
@@ -96,7 +102,7 @@
       bus = ctx.createDynamicsCompressor();
       bus.threshold.value = -14; bus.ratio.value = 4; bus.attack.value = 0.001; bus.release.value = 0.05;
       bus.connect(ctx.destination);
-      ctx.onstatechange = emit;
+      ctx.onstatechange = () => { emit(); if (ctx.state === 'running' && wantHum) keepAlive(true); };
       if (ctx.state !== 'running') ctx.resume().catch(() => {});
       emit();
     };
@@ -108,8 +114,21 @@
        until a click, and the mute toggle was the click. Now it is woken as
        soon as the page is allowed to play: at load, and again on the first
        hover, if a gesture has ever happened here. */
-    const allowed = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
-    const wakeIfAllowed = () => { if (enabled && allowed() && !(ctx && ctx.state === 'running')) unlock(); };
+    /* AFTER A REFRESH THE BOARD WAS SILENT (2026-12-06, again). A reload
+       clears the page's user activation, so `allowed()` said no and the
+       context was never even created: every hover was dropped, and only a
+       click brought sound back. But Chrome's autoplay policy is per SITE,
+       not per page load: on a site you have been clicking around it lets a
+       new AudioContext run straight away, no gesture needed. So the context
+       is now created at load unconditionally. If the browser allows it, it
+       is running at once; if not, it waits suspended and the first click,
+       tap or key press anywhere resumes it (the capture listeners below).
+       Hover ticks also retry the resume, which costs nothing when refused. */
+    const wakeIfAllowed = () => {
+      if (!enabled) return;
+      if (!ctx) unlock();
+      else if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    };
     wakeIfAllowed();
     ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchend'].forEach(ev =>
       window.addEventListener(ev, unlock, { passive: true, capture: true }));
@@ -148,15 +167,32 @@
     /* round 12: a new context's clock starts at 0, and so did lastAt, so
        the gate read the very first press as a double-trigger and dropped
        it: the board "made no sound at all" on a first press */
-    function gate(gap) {
+    function gate(kind, gap) {
       const now = ctx.currentTime;
-      if (now - lastAt < gap) return -1;
-      lastAt = now; return now + 0.005;
+      if (now - lastAt[kind] < gap) return -1;
+      lastAt[kind] = now; return now + 0.005;
+    }
+    /* KEEP THE OUTPUT AWAKE while the board is on screen. macOS and Bluetooth
+       headphones (AirPods especially) power the audio path down after a
+       moment of silence, and the first ~100ms of the next sound goes into
+       waking it: a single short click vanishes entirely. A sine at -100dB
+       (inaudible, and far below any noise floor) keeps the path open, only
+       while the keyboard is visible. */
+    let hum = null;
+    let wantHum = false;
+    function keepAlive(on) {
+      wantHum = on;
+      if (on && !hum && ready()) {
+        const o = ctx.createOscillator(); o.frequency.value = 40;
+        const g = ctx.createGain(); g.gain.value = 0.00001;
+        o.connect(g).connect(ctx.destination); o.start();
+        hum = o;
+      } else if (!on && hum) { try { hum.stop(); } catch (e) {} hum = null; }
     }
     // a full press: click, bottom-out, release
     function click(vol = 1, pitch = 1) {
       if (!ready()) return soon(() => click(vol, pitch));
-      const t = gate(0.012); if (t < 0) return;
+      const t = gate('click', 0.012); if (t < 0) return;
       const v = Math.min(1, vol) * rnd(0.85, 1.05) * 0.5, p = pitch * rnd(0.94, 1.06);
       burst(t, 2400 * p, 11000, 0.55 * v, 0.011);
       burst(t + 0.003, 90, 1500 * p, 1.0 * v, 0.045);
@@ -167,7 +203,7 @@
     // the cursor arriving on a key: just the stem being touched
     function tick(vol = 1, pitch = 1) {
       if (!ready()) { wakeIfAllowed(); return; }
-      const t = gate(0.03); if (t < 0) return;
+      const t = gate('tick', 0.03); if (t < 0) return;
       const v = Math.min(1, vol) * 0.22;
       burst(t, 2800 * pitch, 10000, 0.6 * v, 0.008);
       burst(t + 0.002, 200, 1800 * pitch, 0.4 * v, 0.02);
@@ -175,13 +211,13 @@
     // a cap settling in its housing: a small, dry clack
     function rattle(vol = 1, pitch = 1) {
       if (!ready()) { wakeIfAllowed(); return; }
-      const t = gate(0.018); if (t < 0) return;
+      const t = gate('rattle', 0.018); if (t < 0) return;
       const v = Math.min(1, vol) * rnd(0.6, 1) * 0.3, p = pitch * rnd(0.9, 1.15);
       burst(t, 1900 * p, 9000, 0.5 * v, 0.009);
       burst(t + 0.002, 150, 1400 * p, 0.6 * v, 0.022);
     }
     return {
-      click, tick, rattle,
+      click, tick, rattle, keepAlive,
       get enabled() { return enabled; },
       // true once the browser is actually letting us make sound
       get live() { return !!ctx && ctx.state === 'running'; },
@@ -204,7 +240,9 @@
   const ROW_H = [0.66, 0.6, 0.62];
   const ROW_TILT = [-0.13, -0.03, 0.09];
   const TILT = 0.06;               // the whole board's typing angle
-  const HOVER_DIP = 0.05, PRESS_DIP = 0.1;
+  // deeper since 2026-12-06: a press now sinks the cap a little way into its
+  // well (the plate is 0.05 thick, the press goes 0.02 into it)
+  const HOVER_DIP = 0.07, PRESS_DIP = 0.14;
 
   const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
 
@@ -573,7 +611,10 @@
       // oiled oak: a satin clearcoat over a fairly rough wood
       const caseMat = new THREE.MeshPhysicalMaterial({
         name: 'oak', map: woodTex, bumpMap: bumpTex, bumpScale: 1.4,
-        roughness: 0.62, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.5
+        // 2026-12-06: a little more gloss ON THE WOOD (the user asked for the
+        // case, not the caps): a fuller, smoother lacquer that rolls a soft
+        // highlight along the rounded frame. Keycaps are left as they were.
+        roughness: 0.62, metalness: 0, clearcoat: 0.5, clearcoatRoughness: 0.28
       });
       const caseShape = roundedShape(THREE, caseW - CASE_BEVEL * 2, caseD - CASE_BEVEL * 2, 0.3);
       // the bevel grows the outline outward and the hole inward, so both are
@@ -726,24 +767,49 @@
         ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       };
       const onLeave = () => { ndc.set(-2, -2); };
-      this.addEventListener('pointermove', onMove);
-      this.addEventListener('pointerleave', onLeave);
+      // a finger dragging across the board is SCROLLING the page, not
+      // hovering it: only a mouse or pen moves the highlight
+      this.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') onMove(e); });
+      this.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') onLeave(); });
       // a press: a deeper travel and a full click. On touch there is no hover,
       // so a tap IS the hover — it selects the key, then lets go a moment later.
-      let touchT = 0;
+      let stuck = null;   // touch: the key a tap left selected
       let pressedAt = 0, pressSounded = false;
-      this.addEventListener('pointerdown', e => {
+      const press = e => {
         onMove(e);
         pressedAt = performance.now();
         /* the click sounds HERE, inside the gesture, not a frame later from
            the loop: that is the moment the browser lets audio start, and it
            means a tap on a key that was never hovered still clicks */
         ray.setFromCamera(ndc, camera);
-        pressSounded = !!ray.intersectObjects(hits, false)[0];
+        const hit = ray.intersectObjects(hits, false)[0];
+        pressSounded = !!hit;
         if (pressSounded) Sound.click(1, 0.95);
-        if (e.pointerType !== 'mouse') { clearTimeout(touchT); touchT = setTimeout(onLeave, 1600); }
+        /* ON A PHONE THE KEY STAYS DOWN until another key is tapped (a tap on
+           the board's empty space lets it go). It is locked to the CAP, not to
+           the tap's position: the camera orbits as the page scrolls, so a
+           fixed point would slide onto a neighbouring key or off the board. */
+        stuck = e.pointerType === 'touch' && hit ? hit.object.userData.cap : null;
         pump();
+      };
+      /* TOUCH PRESSES ON A TAP, NOT ON CONTACT. Pressing on pointerdown meant
+         every swipe that happened to START on the keyboard clicked a key and
+         lit it up on its way past. A touch now presses on pointerup, and only
+         if the finger barely moved and lifted quickly; the browser fires
+         pointercancel instead once it takes the gesture for a scroll. A
+         touch pointerup is still a user activation, so the sound plays. */
+      let tap = null;
+      this.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'touch') { tap = { x: e.clientX, y: e.clientY, t: performance.now() }; return; }
+        press(e);
       });
+      this.addEventListener('pointerup', e => {
+        if (e.pointerType !== 'touch' || !tap) return;
+        const ok = Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10 && performance.now() - tap.t < 500;
+        tap = null;
+        if (ok) press(e);
+      });
+      this.addEventListener('pointercancel', () => { tap = null; });
 
       board.updateMatrixWorld(true);
       const bbox = new THREE.Box3().setFromObject(board);
@@ -833,7 +899,14 @@
          ("still bad"). The dark page shows exactly the light keyboard, lit the
          same way. applyTheme stays because script.js calls it on themechange;
          it only forces a redraw. Do not add a dark variant back. */
+      /* DIMMER IN DARK (2026-12-06, "too bright in dark mode"). Still the
+         same keyboard, the same lights and the same colours: only the
+         exposure comes down, as a camera would in a dim room, so it sits in
+         the dark page instead of glowing out of it. */
+      const exposureFor = n => (n === 'dark' ? 0.76 : 0.95);
+      renderer.toneMappingExposure = exposureFor(document.documentElement.getAttribute('data-theme'));
       this.applyTheme = (name, draw) => {
+        renderer.toneMappingExposure = exposureFor(name);
         if (draw !== false) { settle = 3; pump(); }
       };
       buildEnv();
@@ -854,6 +927,7 @@
       let onScreen = false;
       const io = new IntersectionObserver(es => {
         es.forEach(e => { onScreen = e.isIntersecting; });
+        Sound.keepAlive(onScreen);
         if (onScreen) pump();
       }, { threshold: [0, 0.35, 0.6, 0.85], rootMargin: '15% 0px' });
       io.observe(this);
@@ -892,7 +966,8 @@
         ray.setFromCamera(ndc, camera);
         const hit = ray.intersectObjects(hits, false)[0];
         const hitCap = hit ? hit.object.userData.cap : null;
-        if (hitCap) {
+        if (stuck) { hoverCap = stuck; pendCap = null; missSince = 0; }
+        else if (hitCap) {
           missSince = 0;
           if (hitCap === hoverCap) { pendCap = null; }
           else if (hitCap === pendCap) {
