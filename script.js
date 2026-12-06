@@ -1,6 +1,30 @@
 (() => {
   const EASE = 'cubic-bezier(.16,1,.3,1)';
 
+  /* A REFRESH LANDS WHERE IT LEFT. The browser's own restore is anchor-based
+     (Chrome serialises an element and an offset, not a number), and this page
+     is full of elements that a scroll-driven transform moves: refreshing in
+     the Projects match cut put the page 1000px further on, in Stack. So it is
+     done by hand: the exact scrollY at pagehide, put back before the first
+     onScroll so every scroll-driven effect boots at the right place. */
+  const RESTORE_KEY = 'ej-scroll';
+  try { history.scrollRestoration = 'manual'; } catch (e) {}
+  window.addEventListener('pagehide', () => {
+    try { sessionStorage.setItem(RESTORE_KEY, JSON.stringify([location.pathname, window.scrollY || 0])); } catch (e) {}
+  });
+  function restoreScroll() {
+    try {
+      const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      const kind = nav ? nav.type : '';
+      if (kind !== 'reload' && kind !== 'back_forward') return;
+      if (location.hash) return;
+      const v = JSON.parse(sessionStorage.getItem(RESTORE_KEY) || 'null');
+      if (!v || v[0] !== location.pathname) return;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      window.scrollTo(0, Math.max(0, Math.min(max, v[1])));
+    } catch (e) {}
+  }
+
   const CASES = [
     {
       title: 'Multi-Agent UTM Drone Conflict Resolution',
@@ -8,7 +32,7 @@
       stack: 'LangGraph, Python, LLM agents',
       headline: '100% collision-free across 145+ scenarios',
       shot: 'drone simulation view',
-      image: 'uploads/drone.jpg',
+      image: 'uploads/proj-drone.jpg',
       slug: 'drone-utm',
       summary: "LLM agents decide who yields; a simulator checks every answer before anything flies.",
       stats: [["100%", "collision-free"], ["145+", "scenarios"], ["0.65s", "600 conflicts, 50 drones"]],
@@ -24,6 +48,7 @@
       stack: 'Python, MCP, Claude Code hooks, LangGraph',
       headline: 'Information-flow control for AI agents',
       term: 'trifectaguard',
+      image: 'uploads/proj-trifecta.jpg',
       slug: 'trifectaguard',
       summary: "Stops an agent leaking your secrets by tracking what it has read, not what the injection says.",
       stats: [["3", "ways to ship: hooks, MCP proxy, library"], ["0", "credentials out of a tainted session"], ["PyPI", "published"]],
@@ -39,7 +64,7 @@
       stack: 'SAC, CQR, CNN-LSTM, PyTorch',
       headline: '51.4% reduction in grid import',
       shot: 'forecast / trading dashboard',
-      image: 'uploads/energy.jpg',
+      image: 'uploads/proj-energy.jpg',
       slug: 'p2p-energy',
       summary: "A trading agent that gets careful exactly when its forecast is unsure.",
       stats: [["51.4%", "less grid import"], ["90%", "coverage prediction intervals"], ["14", "real households"]],
@@ -55,6 +80,7 @@
       stack: 'Python, macOS APFS, local LLMs',
       headline: 'Duplicate local models stored once',
       term: 'disksage',
+      image: 'uploads/proj-disksage.jpg',
       slug: 'disksage',
       summary: "Finds what is really filling a developer's Mac, and frees it without losing anything.",
       stats: [["4", "safety tiers"], ["1\u00d7", "each duplicate model, stored once"], ["0", "telemetry"]],
@@ -70,7 +96,7 @@
       stack: 'LangChain, RAG, Python, FastAPI',
       headline: '85% less manual review time',
       shot: 'evaluation report output',
-      image: 'uploads/grant.jpg',
+      image: 'uploads/proj-grant.jpg',
       slug: 'grant-evaluator',
       summary: "Grant review as a pipeline of agents working in parallel.",
       stats: [["85%", "less manual review"], ["50+", "submissions"], ["3", "agents: budget, scoring, decision"]],
@@ -93,7 +119,11 @@
     'PyTorch': 'P2P Energy Trading',
     'TensorFlow': 'Machine learning toolkit',
     'FastAPI': 'Grant Evaluator AI',
-    'Multi-Agent Systems': 'Drone UTM · Grant Evaluator · Urban Watch'
+    'Multi-Agent Systems': 'Drone UTM · Grant Evaluator · Urban Watch',
+    'SQL': 'Language',
+    'scikit-learn': 'Classical machine learning',
+    'Hugging Face': 'Pretrained models and Transformers, BERT among them',
+    'Whisper': 'CAT Copilot — the voice pipeline'
   };
 
   const EXP = [
@@ -108,64 +138,11 @@
   const $ = sel => document.querySelector(sel);
   const $$ = sel => Array.from(document.querySelectorAll(sel));
 
-  /* ---------- app screens for the two CLI tools ----------
-     trifectaguard and disksage have no UI to screenshot. They used to share
-     one terminal look, which made them read as the same project. Each now has
-     its own small product screen, built in HTML so it stays crisp at any size:
-     a dark security console for the one that blocks attacks, a light storage
-     report for the one that frees disk. The content is how each tool actually
-     behaves, per its README; the session details are illustrative. */
-  const APPS = {
-    trifectaguard: `
-<div class="app tg">
-  <div class="tg-top">
-    <span class="tg-logo"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.5l5.5 2v4.2c0 3.3-2.3 5.9-5.5 6.8-3.2-.9-5.5-3.5-5.5-6.8V3.5z" stroke="currentColor" stroke-width="1.3"/><path d="M5.4 8.1l1.8 1.8 3.5-3.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>trifectaguard</span>
-    <span class="tg-pill">Claude Code session</span>
-    <span class="tg-mode"><i></i>enforcing</span>
-  </div>
-  <div class="tg-title">An injected instruction tried to send your credentials out</div>
-  <div class="tg-flow">
-    <div class="tg-node"><b>01</b><em>untrusted input</em><span>WebFetch</span><small>a web page the agent read</small></div>
-    <div class="tg-wire"><i></i></div>
-    <div class="tg-node"><b>02</b><em>reads credentials</em><span>Read</span><small>a secret enters the session</small></div>
-    <div class="tg-wire tg-cut"><i></i><s>&#x2715;</s></div>
-    <div class="tg-node tg-bad"><b>03</b><em>sends it out</em><span>Bash &middot; curl</span><small>destination chosen by the page</small></div>
-  </div>
-  <div class="tg-verdict"><span class="tg-stamp">BLOCKED</span><span>untrusted + secret &rarr; outside. The call never ran.</span></div>
-  <div class="tg-log">
-    <div><code>PostToolUse</code><span class="lb lb-u">untrusted</span><span>WebFetch result labelled</span></div>
-    <div><code>PostToolUse</code><span class="lb lb-s">secret</span><span>credential read into session</span></div>
-    <div><code>PreToolUse</code><span class="lb lb-d">deny</span><span>Bash would send it to an address the user never gave</span></div>
-  </div>
-</div>`,
-    disksage: `
-<div class="app ds">
-  <div class="ds-top">
-    <span class="ds-logo"><i></i>disksage</span>
-    <span class="ds-free">13.5 GB free now</span>
-  </div>
-  <div class="ds-main">
-    <div class="ds-left">
-      <div class="ds-big">&asymp;1.7<small> GB</small></div>
-      <div class="ds-sub">can be freed on this Mac, nothing you need lost</div>
-      <div class="ds-bar"><i class="c1" style="flex:430"></i><i class="c2" style="flex:600"></i><i class="c3" style="flex:400"></i><i class="c4" style="flex:300"></i></div>
-      <ul class="ds-groups">
-        <li><span class="tick on"></span><i class="c1"></i><b>430 MB</b><span>nothing lost &middot; caches that rebuild</span></li>
-        <li><span class="tick"></span><i class="c2"></i><b>600 MB</b><span>nothing deleted &middot; 1 model in 2 apps</span></li>
-        <li><span class="tick"></span><i class="c3"></i><b>400 MB</b><span>rebuild if needed &middot; 2 idle projects</span></li>
-        <li><span class="tick"></span><i class="c4"></i><b>300 MB</b><span>re-download if needed &middot; local models</span></li>
-      </ul>
-    </div>
-    <div class="ds-right">
-      <div class="ds-h">Biggest items</div>
-      <div class="ds-item"><b>300 MB</b><span>Ollama models</span><small>~/.ollama/models</small></div>
-      <div class="ds-item"><b>260 MB</b><span>Python virtualenv</span><small>ml-experiments/.venv &middot; 9 mo</small></div>
-      <div class="ds-item"><b>140 MB</b><span>Node modules</span><small>old-react-app &middot; 9 mo</small></div>
-      <div class="ds-btn">Move 430 MB to Trash</div>
-    </div>
-  </div>
-</div>`
-  };
+  /* ---------- app screens ----------
+     A project without an image can supply its window content as HTML here,
+     keyed by its `term`. All five projects currently have a designed mockup
+     image (uploads/proj-*.jpg), so this is empty. */
+  const APPS = {};
   const appHTML = name => APPS[name] || '';
   // the carousel's panels and progress ticks are built from CASES, so adding a
   // project is one entry in that array and nothing else
@@ -596,6 +573,8 @@
   const caseHeroEl = $('#case-hero');
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   function paintShot(el, c) {
+    // keep the hover pill (hoverPill) across repaints
+    const pill = el.querySelector(':scope > .hover-pill');
     if (c.image) {
       el.classList.add('shot');
       el.innerHTML = '';
@@ -605,6 +584,7 @@
       el.style.removeProperty('--shot');
       el.innerHTML = appHTML(c.term);
     }
+    if (pill) el.appendChild(pill);
   }
   function renderCase() {
     const i = Math.max(0, state.caseIndex);
@@ -693,6 +673,7 @@
   $('#case-next-top').addEventListener('click', () => stepCase(1));
   document.addEventListener('keydown', e => {
     if (state.caseIndex < 0) return;
+    if (!lightbox.hidden) { if (e.key === 'Escape') closeLightbox(); return; }
     if (e.key === 'Escape') closeCase();
     else if (e.key === 'ArrowRight') stepCase(1);
     else if (e.key === 'ArrowLeft') stepCase(-1);
@@ -710,6 +691,45 @@
     morph(() => showCase(nextIdx), $('#case-next .case-win-sm'), caseWin);
   });
   $('#macwin-shot').addEventListener('click', () => openCase(state.active));
+  // hover: a pill follows the cursor and says what a click does. It is moved by
+  // transform only; offsetX/Y are in the host's own (pre-transform) space, which
+  // is exactly the space the pill is positioned in, even while #macwin is scaled.
+  function hoverPill(host, text) {
+    if (!matchMedia('(hover: hover)').matches) return;
+    const pill = document.createElement('span');
+    pill.className = 'hover-pill';
+    pill.setAttribute('aria-hidden', 'true');
+    pill.innerHTML = text + ' <i>&rarr;</i>';
+    host.appendChild(pill);
+    let x = 0, y = 0, raf = 0;
+    const place = () => { raf = 0; pill.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; };
+    const at = e => {
+      const r = host.getBoundingClientRect(), k = host.offsetWidth / (r.width || 1);
+      x = (e.clientX - r.left) * k; y = (e.clientY - r.top) * k;
+    };
+    host.addEventListener('pointerenter', e => { at(e); place(); host.classList.add('hovering'); });
+    host.addEventListener('pointermove', e => { at(e); if (!raf) raf = requestAnimationFrame(place); });
+    host.addEventListener('pointerleave', () => host.classList.remove('hovering'));
+  }
+  hoverPill($('#macwin-shot'), 'View project');
+  hoverPill(caseHeroEl, 'View full size');
+  // the case screenshot opens full size; click or Esc closes it
+  const lightbox = $('#shot-lightbox');
+  const closeLightbox = () => {
+    lightbox.classList.remove('in');
+    setTimeout(() => { if (!lightbox.classList.contains('in')) lightbox.hidden = true; }, 300);
+  };
+  caseHeroEl.addEventListener('click', () => {
+    const c = CASES[Math.max(0, state.caseIndex)];
+    if (!c.image) return;
+    const img = lightbox.querySelector('img');
+    img.src = c.image;
+    img.alt = c.title + ' interface';
+    lightbox.hidden = false;
+    void lightbox.offsetWidth; // commit the hidden state so the fade-in runs
+    lightbox.classList.add('in');
+  });
+  lightbox.addEventListener('click', closeLightbox);
   $('#dot-open').addEventListener('click', () => openCase(state.active));
   $('#dot-prev').addEventListener('click', () => goProject((state.active + NP - 1) % NP));
   $('#dot-skip').addEventListener('click', () => {
@@ -747,24 +767,6 @@
 
   for (let i = 0; i < NP; i++) $('#go-' + i).addEventListener('click', () => goProject(i));
 
-  // ---------- keyboard sound toggle ----------
-  // The click is synthesised in tech-keyboard.js; this is only its switch.
-  const soundBtn = $('#kb-sound');
-  function renderSound() {
-    const on = !window.__kbSound || window.__kbSound.enabled;
-    soundBtn.setAttribute('aria-pressed', String(on));
-    soundBtn.classList.toggle('off', !on);
-    soundBtn.querySelector('.kb-sound-label').textContent = on ? 'Sound on' : 'Sound off';
-  }
-  if (soundBtn) {
-    soundBtn.addEventListener('click', () => {
-      if (!window.__kbSound) return;
-      window.__kbSound.set(!window.__kbSound.enabled);
-      renderSound();
-      if (window.__kbSound.enabled) setTimeout(() => window.__kbSound.click(0.8), 30);
-    });
-    renderSound();
-  }
 
   // ---------- tech keyboard hover ----------
   const keyLabelEl = $('#key-label');
@@ -1498,6 +1500,8 @@
     setupExperience();
     renderTech();
     applyPanels();
+    restoreScroll();
+    lastSettleY = window.scrollY || 0;
     onScroll();
     fontsReady.then(() => {
       requestAnimationFrame(() => {

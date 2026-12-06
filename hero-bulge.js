@@ -459,6 +459,18 @@
     scene.add(mesh);
 
     layout();
+    /* RESTORED MID-PAGE (a refresh anywhere past the top). Everything that
+       shapes the name arrives as an event: the drift from scroll, the break
+       from ink-reveal.js. Both had already fired before this boot (it waits
+       for the fonts and three.js), so a reload just under 1vh drew the whole,
+       unbroken name over Experience. Take both from where the page is now. */
+    {
+      const p0 = Math.min(1, (window.scrollY || 0) / (window.innerHeight || 1));
+      spread = driftTarget = p0 * textHalfW * 0.22;
+      material.uniforms.uSpread.value = spread;
+      if (window.__brush) material.uniforms.uBreak.value = window.__brush.brk;
+      renderer.render(scene, camera);
+    }
     // start the dome centred on the name so the first mouse move eases in
     // from somewhere sensible rather than sweeping across the whole hero
     mx = tmx = 0.5; my = tmy = 0.5;

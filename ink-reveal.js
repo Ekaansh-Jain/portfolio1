@@ -352,6 +352,9 @@ void main(){
       } else draw();
     },
     get value() { return progress; },
+    // the break last published: hero-bulge.js boots after the first publish
+    // (it waits for fonts and three.js), so on a reload mid-page it asks
+    get brk() { return sentBreak < 0 ? 0 : sentBreak; },
     // inspection: land on p at once, no glide
     jump(p) { target = progress = Math.max(0, Math.min(1, p)); dirty = true; draw(); publish(); }
   };

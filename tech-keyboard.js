@@ -1,29 +1,50 @@
-/* <tech-keyboard> — real three.js keyboard: extruded deck, beveled keycaps,
-   canvas-textured legends (brand logo when one is available, otherwise the name).
+/* <tech-keyboard> — a real three.js keyboard: tall sculpted keycaps packed
+   with hairline gaps inside a thin bezel, everything in one warm stone tone,
+   with a small brand logo printed on each key.
    Emits a bubbling 'techhover' CustomEvent with {name} as the pointer moves. */
 (() => {
   const THREE_URL = 'https://unpkg.com/three@0.184.0/build/three.module.js';
   const ICON = s => `https://cdn.jsdelivr.net/npm/simple-icons@13.11.0/icons/${s}.svg`;
 
+  /* THE KEYS (2026-12-06). Fifteen, chosen from the résumé: the eleven from
+     before plus SQL, scikit-learn, Hugging Face and Whisper. Keras overlaps
+     TensorFlow, and GitHub and "Deep Learning" add nothing a visitor can act
+     on, so they were left out. Six wide and three deep like a real board's
+     slice, with Multi-Agent Systems as the spacebar.
+     ONE TONE (round 2, same day). Cream caps in a silver case with a dark
+     plate, coloured text legends and a charcoal spacebar read as "a toy, not
+     minimalistic": thick frame, dark outlines between keys, short keys, black
+     against white. Now keys, bezel and plate are all warm stone, so the
+     gaps read as soft shadow rather than lines, the bezel is a thin wall
+     lower than the keys, and the only colour is a small logo per key. Keys
+     without a logo carry their name in the same grey ink as the captions. */
+  /* COLOURED CAPS (round 3): the all-stone board read as dull, so each cap
+     is back in its brand colour with a white legend. Form, gaps and bezel
+     from round 2 stay; the bezel is the one stone part. */
   const ROWS = [
     [
-      { name: 'Python',   w: 1, color: '#4B8BBE', icon: 'python' },
-      { name: 'Java',     w: 1, color: '#E76F00', icon: 'openjdk' },
-      { name: 'RAG',      w: 1, color: '#6E78E8' },
-      { name: 'LLMs',     w: 1, color: '#A96FE0', short: 'LLM' }
+      { name: 'Python',     color: '#4B8BBE', icon: 'python' },
+      { name: 'Java',       color: '#E76F00', icon: 'openjdk' },
+      { name: 'SQL',        color: '#3E6E9C' },
+      { name: 'PyTorch',    color: '#EE4C2C', icon: 'pytorch' },
+      { name: 'TensorFlow', color: '#FF8F00', icon: 'tensorflow' },
+      { name: 'RL',         color: '#E06592' }
     ],
     [
-      { name: 'LangGraph', w: 1, color: '#2F9C7E', short: 'LG' },
-      { name: 'LangChain', w: 1, color: '#1C8C6E', icon: 'langchain' },
-      { name: 'RL',        w: 1, color: '#E06592' },
-      { name: 'PyTorch',   w: 1, color: '#EE4C2C', icon: 'pytorch' }
+      { name: 'LLMs',         color: '#A96FE0' },
+      { name: 'RAG',          color: '#6E78E8' },
+      { name: 'LangChain',    color: '#1C8C6E', icon: 'langchain' },
+      { name: 'LangGraph',    color: '#2F9C7E' },
+      { name: 'Whisper',      color: '#5B6472' },
+      { name: 'scikit-learn', color: '#F7931E', icon: 'scikitlearn' }
     ],
     [
-      { name: 'TensorFlow', w: 1, color: '#FF8F00', icon: 'tensorflow' },
-      { name: 'FastAPI',    w: 1, color: '#00A79B', icon: 'fastapi' },
-      { name: 'Multi-Agent Systems', w: 2, color: '#3AAFCE', short: 'MULTI-AGENT' }
+      { name: 'Hugging Face', color: '#F2B21B', icon: 'huggingface' },
+      { name: 'Multi-Agent Systems', w: 4, color: '#3AAFCE' },
+      { name: 'FastAPI',      color: '#00A79B', icon: 'fastapi' }
     ]
   ];
+  const LEGEND = '#f7f3ec';
 
   /* ---------- the click ----------
      Synthesised, not sampled: no audio file to load, and every press can be a
@@ -45,10 +66,25 @@
        3. release: the stem snapping back ~85ms later, quieter and brighter
      Every press varies a little in level and tone, as a real board does. */
   const Sound = (() => {
-    let ctx = null, noise = null, enabled = true, lastAt = 0, bus = null;
-    try { enabled = localStorage.getItem('ej-sound') !== 'off'; } catch (e) {}
+    let ctx = null, noise = null, enabled = true, lastAt = -1, bus = null;
+    /* ON BY DEFAULT, every visit (round 10). A mute lasted forever in
+       localStorage, so one click to try the button left the board silent on
+       every later visit. Now it lasts for the tab, and the stale key goes. */
+    /* round 12: there is no mute button any more; the board always plays */
+    try { localStorage.removeItem('ej-sound'); sessionStorage.removeItem('ej-sound'); } catch (e) {}
+    /* UNLOCKING (round 8: "no sound after a refresh until I mute and
+       unmute"). Browsers only let audio start inside a real activation
+       gesture, and which events count differs: pointerdown counts for a
+       mouse but NOT for touch, Safari is stricter still, and a context
+       created outside one is born 'suspended' and stays that way. The old
+       code created it on the first pointerdown/keydown/touchstart and only
+       played when state was already 'running', so a context born suspended
+       never recovered until the toggle's click resumed it. Now every kind
+       of gesture tries to resume, a press that arrives while it is waking
+       is played once it is up, and the toggle shows whether sound is live. */
+    const emit = () => window.dispatchEvent(new Event('kbsound'));
     const unlock = () => {
-      if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+      if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
       ctx = new AC();
@@ -60,8 +96,28 @@
       bus = ctx.createDynamicsCompressor();
       bus.threshold.value = -14; bus.ratio.value = 4; bus.attack.value = 0.001; bus.release.value = 0.05;
       bus.connect(ctx.destination);
+      ctx.onstatechange = emit;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+      emit();
     };
-    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, unlock, { passive: true }));
+    /* ROUND 11: "still not on by default until I mute and unmute". The
+       context was only ever created inside a click or key press, but a page
+       that is REFRESHED (or reached by a click) already holds the browser's
+       sticky activation: audio is allowed without any new gesture. Nothing
+       created the context, so hovering the keys after a refresh was silent
+       until a click, and the mute toggle was the click. Now it is woken as
+       soon as the page is allowed to play: at load, and again on the first
+       hover, if a gesture has ever happened here. */
+    const allowed = () => !navigator.userActivation || navigator.userActivation.hasBeenActive;
+    const wakeIfAllowed = () => { if (enabled && allowed() && !(ctx && ctx.state === 'running')) unlock(); };
+    wakeIfAllowed();
+    ['pointerdown', 'pointerup', 'mousedown', 'click', 'keydown', 'touchend'].forEach(ev =>
+      window.addEventListener(ev, unlock, { passive: true, capture: true }));
+    // back from another tab or the back/forward cache: a context that was
+    // running before may have been suspended underneath us
+    const wake = () => { if (ctx && ctx.state !== 'running' && !document.hidden) ctx.resume().catch(() => {}); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('pageshow', wake);
     const rnd = (a, b) => a + Math.random() * (b - a);
     function env(g, at, peak, decay) {
       g.gain.setValueAtTime(0.0001, at);
@@ -83,6 +139,15 @@
       o.connect(g).connect(bus); o.start(at); o.stop(at + decay + 0.02);
     }
     const ready = () => enabled && ctx && ctx.state === 'running';
+    // a deliberate press must not be lost to a context that is still waking
+    // up: play it as soon as resume() lands (hover ticks are just dropped)
+    const soon = fn => {
+      if (ready()) return fn();
+      if (enabled && ctx) ctx.resume().then(() => { if (ready()) fn(); }).catch(() => {});
+    };
+    /* round 12: a new context's clock starts at 0, and so did lastAt, so
+       the gate read the very first press as a double-trigger and dropped
+       it: the board "made no sound at all" on a first press */
     function gate(gap) {
       const now = ctx.currentTime;
       if (now - lastAt < gap) return -1;
@@ -90,7 +155,7 @@
     }
     // a full press: click, bottom-out, release
     function click(vol = 1, pitch = 1) {
-      if (!ready()) return;
+      if (!ready()) return soon(() => click(vol, pitch));
       const t = gate(0.012); if (t < 0) return;
       const v = Math.min(1, vol) * rnd(0.85, 1.05) * 0.5, p = pitch * rnd(0.94, 1.06);
       burst(t, 2400 * p, 11000, 0.55 * v, 0.011);
@@ -101,7 +166,7 @@
     }
     // the cursor arriving on a key: just the stem being touched
     function tick(vol = 1, pitch = 1) {
-      if (!ready()) return;
+      if (!ready()) { wakeIfAllowed(); return; }
       const t = gate(0.03); if (t < 0) return;
       const v = Math.min(1, vol) * 0.22;
       burst(t, 2800 * pitch, 10000, 0.6 * v, 0.008);
@@ -109,7 +174,7 @@
     }
     // a cap settling in its housing: a small, dry clack
     function rattle(vol = 1, pitch = 1) {
-      if (!ready()) return;
+      if (!ready()) { wakeIfAllowed(); return; }
       const t = gate(0.018); if (t < 0) return;
       const v = Math.min(1, vol) * rnd(0.6, 1) * 0.3, p = pitch * rnd(0.9, 1.15);
       burst(t, 1900 * p, 9000, 0.5 * v, 0.009);
@@ -118,17 +183,33 @@
     return {
       click, tick, rattle,
       get enabled() { return enabled; },
-      set(on) { enabled = on; try { localStorage.setItem('ej-sound', on ? 'on' : 'off'); } catch (e) {} unlock(); }
+      // true once the browser is actually letting us make sound
+      get live() { return !!ctx && ctx.state === 'running'; },
+      set(on) { enabled = on; try { sessionStorage.setItem('ej-sound', on ? 'on' : 'off'); } catch (e) {} unlock(); }
     };
   })();
   window.__kbSound = Sound;
 
-  const GAP = 0.07, DEPTH = 1.0, PITCH = 1.1, CAP_H = 0.4, DECK_H = 0.3;
-  const DECK_BEVEL = 0.055, CAP_BEVEL = 0.04;
-  const DECK_TOP = DECK_H + DECK_BEVEL * 2;
+  /* ---------- dimensions, in key units (1u = one key pitch) ---------- */
+  const U = 1;
+  const PLATE_TOP = 0.16, PLATE_T = 0.05;
+  const CAP_BASE = PLATE_TOP + 0.12;
+  // the bezel: thin, and its top sits well below the key tops so the keys
+  // stand proud of it rather than sitting down in a tray
+  const CASE_TOP = CAP_BASE + 0.16, CASE_BEVEL = 0.065;
+  const WELL_PAD = 0.035;          // gap between the outer caps and the bezel
+  const WALL = 0.26;               // the oak frame's thickness
+  // sculpted profile: each row its own height and lean, the way a Cherry-
+  // profile set is. The top row leans toward you, the bottom row away.
+  const ROW_H = [0.66, 0.6, 0.62];
+  const ROW_TILT = [-0.13, -0.03, 0.09];
+  const TILT = 0.06;               // the whole board's typing angle
+  const HOVER_DIP = 0.05, PRESS_DIP = 0.1;
 
-  function roundedShape(THREE, w, h, r) {
-    const s = new THREE.Shape();
+  const smooth = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+
+  function roundedShape(THREE, w, h, r, Ctor) {
+    const s = new (Ctor || THREE.Shape)();
     const x = -w / 2, y = -h / 2;
     s.moveTo(x + r, y);
     s.lineTo(x + w - r, y);
@@ -142,6 +223,105 @@
     return s;
   }
 
+  /* ---------- the keycap ----------
+     Lofted, not extruded. An extrusion is a slab with its edges rounded; a
+     keycap is a tapered shell whose sides lean in, whose top edge rolls over
+     in a fillet and whose top is dished so a fingertip sits in it. Built as a
+     stack of rounded-rectangle rings from the skirt up, over the fillet, then
+     shrinking to the centre of the top, and every ring has the same number of
+     points so neighbours join with plain quads.
+     The top is mapped 0..1 across its own outline, so one texture carries the
+     cap colour AND the legend: the legend is printed into the plastic and
+     takes the same light, instead of floating on a decal above a curved top. */
+  function capGeometry(THREE, wU, row) {
+    // round 7: tighter, like a real board (~0.5mm at the skirts)
+    const bw = wU * U - 0.032, bd = U - 0.032;
+    const ins = 0.1;
+    const tw = bw - ins * 2, td = bd - ins * 2 - 0.03;
+    const H = ROW_H[row], lean = Math.tan(ROW_TILT[row]);
+    const F = 0.07, DISH = 0.036, SEG = 12;
+    const rings = [];
+    const SK = 10;
+    for (let i = 0; i < SK; i++) {
+      const k = i / (SK - 1);
+      rings.push({ hx: bw / 2 + (tw / 2 + F - bw / 2) * k, hz: bd / 2 + (td / 2 + F - bd / 2) * k,
+                   r: 0.09 + 0.04 * k, y: k * (H - F) });
+    }
+    for (let j = 1; j <= 8; j++) {
+      const a = j / 8 * Math.PI / 2, c = F * Math.cos(a);
+      rings.push({ hx: tw / 2 + c, hz: td / 2 + c, r: Math.max(0.03, 0.13 - (F - c)), y: H - F + F * Math.sin(a) });
+    }
+    for (let j = 1; j <= 8; j++) {
+      const s = 1 - j / 8;
+      rings.push({ hx: tw / 2 * s, hz: td / 2 * s, r: 0.06 * s, y: H, top: true });
+    }
+    const M = 4 * (SEG + 1);
+    const pos = [], uv = [], col = [];
+    const inner = Math.max(0, tw / 2 - 0.3);
+    rings.forEach(R => {
+      const r = Math.min(R.r, R.hx, R.hz);
+      const corners = [[R.hx - r, R.hz - r, 0], [-R.hx + r, R.hz - r, 1], [-R.hx + r, -R.hz + r, 2], [R.hx - r, -R.hz + r, 3]];
+      corners.forEach(([cx, cz, q]) => {
+        for (let s = 0; s <= SEG; s++) {
+          const a = (q + s / SEG) * Math.PI / 2;
+          const x = cx + r * Math.cos(a), z = cz + r * Math.sin(a);
+          // the dish: cylindrical across the width, flattening out on long caps
+          const xn = Math.min(1, Math.max(0, Math.abs(x) - inner) / Math.max(0.01, tw / 2 - inner));
+          const w = smooth((R.y - (H - 0.12)) / 0.12);
+          const y = R.y - DISH * (1 - xn * xn) * w + lean * z * (R.y / H);
+          pos.push(x, y, z);
+          // baked ambient occlusion: the skirt darkens toward its foot, where
+          // a tightly packed board gets almost no light between the keys
+          const ao = 0.5 + 0.5 * smooth(R.y / (H * 0.75));
+          col.push(ao, ao, ao);
+          uv.push(0.5 + x / tw, 0.5 - z / td);
+        }
+      });
+    });
+    const idx = [];
+    for (let i = 0; i < rings.length - 1; i++) {
+      for (let j = 0; j < M; j++) {
+        const a = i * M + j, b = i * M + (j + 1) % M, c = (i + 1) * M + j, d = (i + 1) * M + (j + 1) % M;
+        idx.push(a, c, b, b, c, d);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setIndex(idx);
+    geo.computeVertexNormals();
+    const fixTop = () => {
+      /* The top is concentric rings shrinking into the centre, so its
+         triangles fold along the corner diagonals and averaged normals show
+         those folds as creases, which a glossy coat makes obvious. The
+         surface is known exactly (a cylindrical dish plus the row's lean),
+         so the top's normals are set from its slope instead. */
+      const N = geo.attributes.normal, span = Math.max(0.01, tw / 2 - inner);
+      rings.forEach((R, ri) => {
+        if (!R.top && ri !== firstTop - 1) return;
+        for (let j = 0; j < M; j++) {
+          const i = ri * M + j, x = pos[i * 3];
+          const xn = Math.max(0, Math.abs(x) - inner) / span;
+          const dx = xn > 0 && xn < 1 ? DISH * 2 * xn / span * Math.sign(x) : 0;
+          const n = new THREE.Vector3(-dx, 1, -lean).normalize();
+          N.setXYZ(i, n.x, n.y, n.z);
+        }
+      });
+      N.needsUpdate = true;
+    };
+    const firstTop = rings.findIndex(R => R.top);
+    // the winding depends on which way the rings run; check a skirt normal
+    // points outward and flip the whole mesh if it does not
+    if (geo.attributes.normal.getX(SEG >> 1) < 0) {
+      for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+    }
+    fixTop();
+    return { geo, tw, td };
+  }
+
   function loadIcon(url) {
     return new Promise(res => {
       const img = new Image();
@@ -152,30 +332,124 @@
     });
   }
 
-  function legendCanvas(THREE, key, img) {
-    const PX = 512;
-    const c = document.createElement('canvas');
-    c.width = Math.round(PX * key.w);
-    c.height = PX * DEPTH;
+  const FONT = '"Instrument Sans", Helvetica, Arial, sans-serif';
+  /* The cap's whole surface texture: stone plastic with a faint PBT grain
+     and the legend. A logo key gets its logo, small, in the brand colour;
+     every other key gets its name in the captions' grey. Covers the top
+     outline exactly; the skirt samples the clamped edge, plain cap colour. */
+  /* MUTED, not raw brand colours (round 4: "too bright, make it premium").
+     Each colour is pulled 8% of the way to a neutral grey (round 6: the
+     earlier warm 16% plus darkening read as brownish): still recognisably Python blue or PyTorch red, but a dyed
+     plastic rather than a screen colour. */
+  function mute(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    // toward a NEUTRAL grey: the warm grey it used to mix in read as brown
+    const mix = (v, w) => Math.round(v * 0.92 + w * 0.08);
+    const r = mix(n >> 16, 0x80), g = mix((n >> 8) & 255, 0x80), b = mix(n & 255, 0x80);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  /* LIGHT OAK, painted procedurally: a warm base with broad tonal bands,
+     a few hundred wavy grain lines of varying weight, and thousands of
+     short open pores running with the grain. The same canvas doubles as the
+     bump map, so the grain catches the light rather than being printed on. */
+  function woodCanvas() {
+    /* round 9: "the wood can look better". The stroked lines read as
+       uniform stripes. Real flat-sawn ash is GROWTH RINGS: each ring a soft
+       pale earlywood band ending in a crisp darker latewood line, and where
+       the saw cut across the rings they bow into arches (cathedrals). So
+       this is computed per pixel from a ring field instead: phase = (y +
+       warps - arches) / spacing, then shaded asymmetrically within each
+       ring. Pores and a few broad tonal bands go on top. ~2M pixels, once. */
+    /* round 10: "too thin and light, it needs a more wooden feel". The
+       rings were 15px on a canvas that spans the whole frame, so at the
+       board's size they read as hairlines on cream. Now: honey oak, rings
+       two and a half times wider with a strong dark latewood line, long
+       fibre streaks along the grain (row noise, so they run unbroken across
+       the rail), and longer, darker open pores. */
+    const W = 2048, H = 1024;
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
-    g.clearRect(0, 0, c.width, c.height);
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
+    const img = g.createImageData(W, H), d = img.data;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    /* round 11: "the design looks a little off". The cathedral arches were
+       right for a wide board but a rail is only ~80px of this canvas deep,
+       so each arch showed up as a closed eye, a contour-map whorl. A
+       keyboard case is cut with the grain running along each rail: long,
+       near-straight lines with a slow drift, so the arches are now shallow
+       and wide. */
+    const arches = Array.from({ length: 3 }, (_, i) => ({
+      cx: (i + 0.5) * W / 3 + rnd(-180, 180), A: rnd(20, 45), L2: 2 * Math.pow(rnd(380, 620), 2)
+    }));
+    const p1 = rnd(0, 6), p2 = rnd(0, 6), p3 = rnd(0, 6);
+    // 1-D fibre noise down the board: a few octaves of smoothed random rows
+    const fibre = new Float32Array(H);
+    for (const [step, amp] of [[2, 0.5], [5, 0.35], [17, 0.25]]) {
+      let prev = Math.random() - 0.5, next = Math.random() - 0.5;
+      for (let y = 0; y < H; y++) {
+        if (y % step === 0) { prev = next; next = Math.random() - 0.5; }
+        const u = (y % step) / step;
+        fibre[y] += amp * (prev + (next - prev) * u * u * (3 - 2 * u));
+      }
+    }
+    const E = [234, 208, 168], Lt = [168, 122, 76];
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let f = y + 6 * Math.sin(x * 0.0016 + y * 0.0011 + p1) + 1.2 * Math.sin(x * 0.007 + p2) + 1 * Math.sin(y * 0.017 + x * 0.001 + p3);
+        for (const a of arches) { const dx = x - a.cx; f -= a.A * Math.exp(-dx * dx / a.L2); }
+        const spacing = 22 + 8 * Math.sin(f * 0.005 + p1);
+        const ring = f / spacing - Math.floor(f / spacing);
+        // earlywood eases in, latewood ends in a crisp dark line
+        const late = Math.pow(ring, 3.2) * 0.85 + Math.exp(-Math.pow((1 - ring) / 0.05, 2)) * 0.6;
+        const fy = Math.min(H - 1, Math.max(0, Math.round(f)));
+        const fib = fibre[fy] * 0.22 * (0.7 + 0.3 * Math.sin(x * 0.004 + p3)) + (Math.random() - 0.5) * 0.05;
+        const t = Math.min(1, Math.max(0, late * 0.72 + fib + 0.04));
+        const o = (y * W + x) * 4;
+        d[o] = E[0] + (Lt[0] - E[0]) * t; d[o + 1] = E[1] + (Lt[1] - E[1]) * t; d[o + 2] = E[2] + (Lt[2] - E[2]) * t; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    // broad tonal bands: the board is never one flat colour
+    for (let i = 0; i < 12; i++) {
+      const y = rnd(0, H), h = rnd(60, 220);
+      const grd = g.createLinearGradient(0, y - h, 0, y + h);
+      const tone = Math.random() < 0.5 ? '170,124,78' : '244,224,190';
+      grd.addColorStop(0, `rgba(${tone},0)`); grd.addColorStop(0.5, `rgba(${tone},${rnd(0.08, 0.2)})`); grd.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = grd; g.fillRect(0, y - h, W, h * 2);
+    }
+    // open pores: short dark dashes running with the grain
+    for (let i = 0; i < 14000; i++) {
+      g.fillStyle = `rgba(110,72,38,${rnd(0.1, 0.26)})`;
+      g.fillRect(rnd(0, W), rnd(0, H), rnd(6, 22), rnd(0.8, 1.6));
+    }
+    return c;
+  }
+
+  function capTexture(THREE, key, img, tw, td) {
+    const PX = 720;
+    const c = document.createElement('canvas');
+    c.width = Math.round(PX * tw); c.height = Math.round(PX * td);
+    const g = c.getContext('2d');
+    const fill = mute(key.color);
+    g.fillStyle = fill;
+    g.fillRect(0, 0, c.width, c.height);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const cx = c.width / 2, H = c.height;
     if (img) {
-      const size = Math.min(c.height * 0.62, c.width * 0.68);
+      const size = Math.round(H * 0.42);
       const t = document.createElement('canvas');
-      t.width = t.height = Math.round(size);
+      t.width = t.height = size;
       const tg = t.getContext('2d');
-      tg.drawImage(img, 0, 0, t.width, t.height);
+      tg.drawImage(img, 0, 0, size, size);
       tg.globalCompositeOperation = 'source-in';
-      tg.fillStyle = '#ffffff';
-      tg.fillRect(0, 0, t.width, t.height);
-      g.drawImage(t, (c.width - size) / 2, c.height * 0.5 - size / 2);
+      tg.fillStyle = LEGEND; tg.fillRect(0, 0, size, size);
+      g.drawImage(t, cx - size / 2, H * 0.47 - size / 2);
     } else {
-      const label = key.short || key.name;
-      g.fillStyle = '#ffffff';
-      g.font = `600 ${Math.round(PX * (label.length > 6 ? 0.15 : label.length > 3 ? 0.24 : 0.32))}px "Instrument Sans", Helvetica, Arial, sans-serif`;
-      g.fillText(label, c.width / 2, c.height / 2);
+      g.fillStyle = LEGEND;
+      const wide = (key.w || 1) > 1.5;
+      const n = key.name.length;
+      g.font = `600 ${Math.round(H * (wide ? 0.19 : n > 7 ? 0.14 : n > 4 ? 0.16 : 0.2))}px ${FONT}`;
+      g.fillText(key.name, cx, H * 0.5);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.anisotropy = 16;
@@ -205,226 +479,239 @@
       renderer.setPixelRatio(Math.min(devicePixelRatio * 1.5, 3));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.02;
+      // Neutral, not ACES: ACES pulls saturated colours toward grey, which is
+      // much of what read as dull
+      renderer.toneMapping = THREE.NeutralToneMapping;
+      renderer.toneMappingExposure = 0.95;
       renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
       this.appendChild(renderer.domElement);
 
       const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(15, 1, 0.1, 100);
-      camera.position.set(2.1, 4.5, 5.6);
-      camera.lookAt(0, 0.25, 0);
+      const camera = new THREE.PerspectiveCamera(15, 1, 0.1, 200);
 
-      /* THE ENVIRONMENT IS THE THEME. For a metal there is no diffuse colour at
-         all — everything you see is reflection — so the environment map IS the
-         deck's appearance, and a dark room is a DIFFERENT ROOM, not the same
-         room turned down. Dimming `environmentIntensity` (which is what the
-         first attempt did) leaves a metal with nothing to reflect, and a metal
-         with nothing to reflect resolves to a flat grey fill. That is what read
-         as cheap.
-         So both themes get their own map, same structure, different values: a
-         vertical gradient for the room, plus elliptical pools for the sources.
-         Light is a photo studio — white, two soft boxes. Dark is a room with a
-         single warm lamp above and a faint cool bounce off the floor, which is
-         what gives the deck a few distinct catches instead of a uniform sheen.
-         Rebuilt on `themechange`; the PMREM pass is the one expensive thing in
-         a theme flip and it happens under the blackout, where it cannot be seen. */
-      const ENV = {
-        light: {
-          stops: [[0, '#ffffff'], [0.46, '#f2f2f6'], [0.56, '#d4d4dc'], [1, '#9a9aa4']],
-          pools: [[20, 40, 18, 30, 'rgba(255,255,255,.95)'], [50, 74, 12, 22, 'rgba(255,255,255,.6)']]
-        },
-        dark: {
-          // lifted off absolute black: this gradient is the room's ambient fill,
-          // and at #0d0b09 there was effectively none — the caps were lit by the
-          // key light alone, which is what made them read as dull and muddy.
-          // A dark room is dim, not a void.
-          stops: [[0, '#241f18'], [0.44, '#15120f'], [0.58, '#0e0d0c'], [1, '#16161a']],
-          // large and soft, not small and bright: you should not be able to read
-          // the lamp's SHAPE in the deck. A legible reflection is what "too
-          // metally" actually means — the fix is the light's shape and the
-          // surface's roughness, never a dishonest metalness in between 0 and 1.
-          pools: [[20, 42, 24, 38, 'rgba(255,214,158,.52)'], [46, 198, 26, 50, 'rgba(150,170,205,.08)']]
-        }
-      };
+      /* THE STUDIO (round 8). The hand-painted gradient this used to be gave
+         every reflection a blurry blob to show, which is exactly what read
+         as "fake gloss, not HD". This is a port of three.js's own
+         RoomEnvironment — the neutral studio model-viewer and most product
+         viewers light with: a white room with a few boxes in it and six
+         rectangular area lights, rendered to an environment map. Glossy
+         surfaces now reflect crisp softbox shapes with real falloff. It is
+         built from geometry, so there is still no file to download (the
+         addon itself cannot be imported here without an import map, which
+         the site's CSP would have to allow). */
       let envRT = null;
-      function buildEnv(name) {
-        const cfg = ENV[name] || ENV.light;
-        const c = document.createElement('canvas');
-        c.width = 64; c.height = 256;
-        const eg = c.getContext('2d');
-        const grad = eg.createLinearGradient(0, 0, 0, 256);
-        cfg.stops.forEach(([at, col]) => grad.addColorStop(at, col));
-        eg.fillStyle = grad; eg.fillRect(0, 0, 64, 256);
-        cfg.pools.forEach(([x, y, rx, ry, col]) => {
-          eg.fillStyle = col;
-          eg.beginPath(); eg.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); eg.fill();
-        });
-        const tex = new THREE.CanvasTexture(c);
-        tex.mapping = THREE.EquirectangularReflectionMapping;
-        tex.colorSpace = THREE.SRGBColorSpace;
+      function buildEnv() {
+        const room = new THREE.Scene();
+        const box = new THREE.BoxGeometry(); box.deleteAttribute('uv');
+        const roomMat = new THREE.MeshStandardMaterial({ side: THREE.BackSide });
+        const boxMat = new THREE.MeshStandardMaterial();
+        const lamp = new THREE.PointLight(0xffffff, 900, 28, 2);
+        lamp.position.set(0.418, 16.199, 0.3);
+        room.add(lamp);
+        const add = (mat, p, sc, ry) => {
+          const m = new THREE.Mesh(box, mat);
+          m.position.set(...p); m.scale.set(...sc); if (ry) m.rotation.y = ry;
+          room.add(m);
+        };
+        add(roomMat, [-0.757, 13.219, 0.717], [31.713, 28.305, 28.591]);
+        add(boxMat, [-10.906, 2.009, 1.846], [2.328, 7.905, 4.651], -0.195);
+        add(boxMat, [-5.607, -0.754, -0.758], [1.97, 1.534, 3.955], 0.994);
+        add(boxMat, [6.167, 0.857, 7.803], [3.927, 6.285, 3.687], 0.561);
+        add(boxMat, [-2.017, 0.018, 6.124], [2.002, 4.566, 2.064], 0.333);
+        add(boxMat, [2.291, -0.756, -2.621], [1.546, 1.552, 1.496], 0.387);
+        add(boxMat, [-2.193, -0.369, -5.547], [3.875, 3.487, 2.986], -0.389);
+        const area = i => { const m = new THREE.MeshBasicMaterial(); m.color.setScalar(i); return m; };
+        add(area(50), [-16.116, 14.37, 8.208], [0.1, 2.428, 2.739]);
+        add(area(50), [-16.109, 18.021, -8.207], [0.1, 2.425, 2.751]);
+        add(area(17), [14.904, 12.198, -1.832], [0.15, 4.265, 6.331]);
+        add(area(43), [-0.462, 8.89, 14.52], [4.38, 5.441, 0.088]);
+        add(area(20), [3.235, 11.486, -12.541], [2.5, 2.0, 0.1]);
+        add(area(100), [0.0, 20.0, 0.0], [1.0, 0.1, 1.0]);
         const pmrem = new THREE.PMREMGenerator(renderer);
-        const rt = pmrem.fromEquirectangular(tex);
-        // toggling the theme must not leak a render target per flip
+        const rt = pmrem.fromScene(room, 0.04);
         if (envRT) envRT.dispose();
         envRT = rt;
         scene.environment = rt.texture;
         pmrem.dispose();
-        tex.dispose();
+        room.traverse(o => { if (o.material) o.material.dispose(); });
+        box.dispose();
       }
 
-      const key = new THREE.DirectionalLight(0xffffff, 1.25);
-      key.position.set(0, 10, 3.2);
+      const key = new THREE.DirectionalLight(0xfffaf2, 1.3);
+      key.position.set(0.4, 10, 2.4);
       key.castShadow = true;
       key.shadow.mapSize.set(2048, 2048);
-      key.shadow.camera.left = -5; key.shadow.camera.right = 5;
-      key.shadow.camera.top = 5; key.shadow.camera.bottom = -5;
-      key.shadow.radius = 4;
+      key.shadow.camera.left = -6; key.shadow.camera.right = 6;
+      key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
+      key.shadow.radius = 8;
       key.shadow.bias = -0.0004;
-      key.shadow.normalBias = 0.03;
+      key.shadow.normalBias = 0.025;
       scene.add(key);
-      const rim = new THREE.DirectionalLight(0xdfe8ff, 0.35);
-      rim.position.set(5.5, 2.6, -5.5);
+      const rim = new THREE.DirectionalLight(0xdfe8ff, 0.4);
+      rim.position.set(-5.5, 2.6, -5.5);
       scene.add(rim);
 
       const board = new THREE.Group();
       board.name = 'keyboard';
       scene.add(board);
 
-      const rowW = ROWS.map(r => r.reduce((a, k) => a + k.w, 0) + GAP * (r.length - 1));
-      const deckW = Math.max(...rowW) + 0.4;
-      const deckD = ROWS.length * PITCH + 0.34;
+      const COLS = Math.max(...ROWS.map(r => r.reduce((a, k) => a + (k.w || 1), 0)));
+      const wellW = COLS * U + WELL_PAD * 2, wellD = ROWS.length * U + WELL_PAD * 2;
+      const caseW = wellW + WALL * 2, caseD = wellD + WALL * 2;
 
-      const deckMat = new THREE.MeshStandardMaterial({ name: 'anodised', color: 0xdcdce2, roughness: 0.34, metalness: 0.55 });
-      const deckGeo = new THREE.ExtrudeGeometry(roundedShape(THREE, deckW, deckD, 0.22), {
-        depth: DECK_H, bevelEnabled: true, bevelSize: 0.055, bevelThickness: 0.055, bevelSegments: 6, curveSegments: 32
+      /* the bezel: one thin rounded wall, the same stone as the keys but a
+         powder-coat finish, lower than the keys so they stand proud of it */
+      const woodTex = new THREE.CanvasTexture(woodCanvas());
+      woodTex.colorSpace = THREE.SRGBColorSpace;
+      woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping;
+      woodTex.anisotropy = 8;
+      // extrude UVs are in world units: one canvas spans the frame's width
+      woodTex.repeat.set(1 / caseW, 2 / caseW);
+      // centred, so no rail crosses the canvas's wrap edge (a visible seam)
+      woodTex.offset.set(0.5, 0.5);
+      const bumpTex = woodTex.clone(); bumpTex.colorSpace = THREE.NoColorSpace; bumpTex.needsUpdate = true;
+      // oiled oak: a satin clearcoat over a fairly rough wood
+      const caseMat = new THREE.MeshPhysicalMaterial({
+        name: 'oak', map: woodTex, bumpMap: bumpTex, bumpScale: 1.4,
+        roughness: 0.62, metalness: 0, clearcoat: 0.22, clearcoatRoughness: 0.5
       });
-      deckGeo.rotateX(-Math.PI / 2);
-      deckGeo.translate(0, DECK_BEVEL, 0);
-      const deck = new THREE.Mesh(deckGeo, deckMat);
-      deck.name = 'deck';
-      deck.castShadow = true;
-      deck.receiveShadow = true;
-      board.add(deck);
+      const caseShape = roundedShape(THREE, caseW - CASE_BEVEL * 2, caseD - CASE_BEVEL * 2, 0.3);
+      // the bevel grows the outline outward and the hole inward, so both are
+      // drawn a bevel smaller/larger than they end up
+      caseShape.holes.push(roundedShape(THREE, wellW + CASE_BEVEL * 2, wellD + CASE_BEVEL * 2, 0.1, THREE.Path));
+      const caseGeo = new THREE.ExtrudeGeometry(caseShape, {
+        depth: CASE_TOP - CASE_BEVEL * 2, bevelEnabled: true, bevelSize: CASE_BEVEL, bevelThickness: CASE_BEVEL,
+        bevelSegments: 10, curveSegments: 48
+      });
+      caseGeo.rotateX(-Math.PI / 2);
+      caseGeo.translate(0, CASE_BEVEL, 0);
+      /* MITRED GRAIN. Extrude UVs run the grain along X everywhere, which is
+         right for the front and back rails but runs ACROSS the side rails,
+         where it reads as stripes. A real frame is four pieces mitred at the
+         corners, each with the grain along its length, so every vertex in a
+         side rail (decided by the diagonal, i.e. the mitre) gets its UV
+         turned 90 degrees. The rails' outer faces are already right. */
+      {
+        const P = caseGeo.attributes.position, UV = caseGeo.attributes.uv, N = caseGeo.attributes.normal;
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i), z = P.getZ(i), ny = N.getY(i);
+          if (Math.abs(ny) < 0.3) continue;            // walls keep theirs
+          const side = Math.abs(x) - wellW / 2 > Math.abs(z) - wellD / 2;
+          if (side) UV.setXY(i, z + 1.4 * Math.sign(x), x);
+        }
+        UV.needsUpdate = true;
+      }
+      const caseMesh = new THREE.Mesh(caseGeo, caseMat);
+      caseMesh.name = 'bezel';
+      caseMesh.castShadow = true; caseMesh.receiveShadow = true;
+      board.add(caseMesh);
 
-      const capMats = {};
-      // applyTheme() keeps this current; capMatFor reads it so a cap created
-      // AFTER a theme has been applied is not born with the other theme's finish
-      let capRough = 0.42;
-      let capTheme = null;
-      // a cap's colour for the current theme: its own pigment by day, smoked
-      // plastic carrying a trace of that pigment by night
-      const tintCap = (m) => {
-        const t = capTheme;
-        const base = new THREE.Color(m.userData.base).convertSRGBToLinear();
-        if (t && t.capMix) base.lerp(new THREE.Color(t.capTint).convertSRGBToLinear(), t.capMix);
-        m.color.copy(base);
-        m.roughness = capRough;
-        m.emissive.set(t && t.capEmit ? m.userData.base : 0x000000);
-        m.emissiveIntensity = (t && t.capEmit) || 0;
-      };
-      const capMatFor = (k) => {
-        if (!capMats[k.color]) {
-          const m = new THREE.MeshStandardMaterial({
-            name: 'keycap-' + k.name, color: new THREE.Color(k.color).convertSRGBToLinear(),
-            roughness: capRough, metalness: 0.02
-          });
-          m.userData.base = k.color;
-          capMats[k.color] = m;
-          if (capTheme) tintCap(m);
-        }
-        return capMats[k.color];
-      };
-      const taper = (geo, h, amount) => {
-        const p = geo.attributes.position;
-        for (let i = 0; i < p.count; i++) {
-          const t = Math.min(1, Math.max(0, p.getY(i) / h));
-          const f = 1 - amount * t * t * (3 - 2 * t);
-          p.setX(i, p.getX(i) * f);
-          p.setZ(i, p.getZ(i) * f);
-        }
-        p.needsUpdate = true;
-        geo.computeVertexNormals();
-        return geo;
-      };
+      /* the plate, in the same stone a shade deeper: what shows between the
+         keys is a soft shadow, never a dark line */
+      const plateMat = new THREE.MeshStandardMaterial({ name: 'plate', color: new THREE.Color('#a8896a').convertSRGBToLinear(), roughness: 0.8, metalness: 0 });
+      const plateGeo = new THREE.ExtrudeGeometry(roundedShape(THREE, wellW + 0.02, wellD + 0.02, 0.1), { depth: PLATE_T, bevelEnabled: false, curveSegments: 16 });
+      plateGeo.rotateX(-Math.PI / 2);
+      const plate = new THREE.Mesh(plateGeo, plateMat);
+      plate.position.y = PLATE_TOP - PLATE_T;
+      plate.receiveShadow = true;
+      board.add(plate);
+
       const caps = [];
       const hits = [];
-      // backlight: one soft radial sprite, tinted per key, sitting on the plate
-      // under each cap. Additive, so in the dark it reads as light leaking out
-      // around the cap's skirt; invisible in light mode.
-      const glowTex = (() => {
-        const c = document.createElement('canvas'); c.width = c.height = 128;
+      const keys = [];
+      /* THE CAP FINISH. Round 7 removed a clearcoat because its reflection
+         was of the old painted environment, a blur, and read as fake. With a
+         real studio to reflect (round 8) a crisp clearcoat is what makes a
+         cap look photographed, so it is back, over a satin body with a very
+         fine grain bump (the coat itself stays smooth). */
+      const pbt = (() => {
+        const c = document.createElement('canvas'); c.width = c.height = 256;
         const g = c.getContext('2d');
-        const rg = g.createRadialGradient(64, 64, 8, 64, 64, 64);
-        rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.5, 'rgba(255,255,255,.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
-        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+        const img = g.createImageData(256, 256);
+        for (let i = 0; i < img.data.length; i += 4) {
+          const v = 118 + Math.random() * 20;
+          img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(6, 6);
+        t.colorSpace = THREE.NoColorSpace;
+        return t;
       })();
-      const glows = [];
-      const legends = [];
       const icons = {};
       await Promise.all([...new Set(ROWS.flat().map(k => k.icon).filter(Boolean))]
         .map(async slug => { icons[slug] = await loadIcon(ICON(slug)); }));
+      // the legends are drawn in the page's own face; wait for it, or the
+      // first visit bakes Helvetica into the caps for good
+      try { await document.fonts.load(`600 40px ${FONT}`); } catch (e) {}
 
       ROWS.forEach((row, ri) => {
-        let x = -rowW[ri] / 2;
-        const z = -((ROWS.length - 1) / 2) * PITCH + ri * PITCH;
+        const rowW = row.reduce((a, k) => a + (k.w || 1), 0) * U;
+        let x = -rowW / 2;
+        const z = (ri - (ROWS.length - 1) / 2) * U;
         row.forEach(k => {
-          const cx = x + k.w / 2;
-          const geo = new THREE.ExtrudeGeometry(roundedShape(THREE, k.w - 0.08, DEPTH - 0.08, 0.1), {
-            depth: CAP_H, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 5, curveSegments: 24
+          const w = k.w || 1;
+          const cx = x + w * U / 2;
+          const { geo, tw, td } = capGeometry(THREE, w, ri);
+                    const mat = new THREE.MeshPhysicalMaterial({
+            name: 'keycap-' + k.name, map: capTexture(THREE, k, k.icon ? icons[k.icon] : null, tw, td),
+            roughness: 0.6, metalness: 0,
+            // a thin, sharp clearcoat over a satin body: the reflection of the
+            // studio's softboxes sits ON the cap with a soft sheen beneath,
+            // which is how a lit keycap photographs
+            // round 10: thinner and broader still. A sharp coat drew one
+            // hard white line along every front fillet, which is what read
+            // as cheap from the front: now a soft satin bloom instead
+            clearcoat: 0.16, clearcoatRoughness: 0.42,
+            bumpMap: pbt, bumpScale: 0.12, vertexColors: true
           });
-          geo.rotateX(-Math.PI / 2);
-          taper(geo, CAP_H + CAP_BEVEL * 2, 0.17);
-          const cap = new THREE.Mesh(geo, capMatFor(k));
+          const cap = new THREE.Mesh(geo, mat);
           cap.name = 'cap-' + k.name;
-          cap.castShadow = true;
-          cap.receiveShadow = true;
-          cap.position.set(cx, DECK_TOP + CAP_BEVEL, z);
-          cap.userData = { key: k, baseY: DECK_TOP + CAP_BEVEL, targetY: DECK_TOP + CAP_BEVEL };
+          cap.castShadow = true; cap.receiveShadow = true;
+          cap.position.set(cx, CAP_BASE, z);
           board.add(cap);
-          caps.push(cap);
 
           // invisible, stationary hitbox: raycasting the moving caps causes hover feedback loops
           const hb = new THREE.Mesh(
-            new THREE.BoxGeometry(k.w - 0.02, CAP_H + 0.3, DEPTH - 0.02),
+            new THREE.BoxGeometry(w * U - 0.04, ROW_H[ri] + 0.3, U - 0.04),
             new THREE.MeshBasicMaterial({ visible: false })
           );
-          hb.position.set(cx, DECK_TOP + CAP_BEVEL + (CAP_H + 0.3) / 2 - 0.05, z);
-          hb.userData = { cap: cap };
+          hb.position.set(cx, CAP_BASE + (ROW_H[ri] + 0.3) / 2 - 0.05, z);
+          hb.userData = { cap };
           board.add(hb);
           hits.push(hb);
 
-          const legendGeo = new THREE.PlaneGeometry((k.w - 0.08) * 0.76, (DEPTH - 0.08) * 0.79);
-          legendGeo.rotateX(-Math.PI / 2);
-          const legend = new THREE.Mesh(legendGeo, new THREE.MeshBasicMaterial({
-            map: legendCanvas(THREE, k, k.icon ? icons[k.icon] : null),
-            transparent: true, depthWrite: false, toneMapped: false
-          }));
-          legend.name = 'legend-' + k.name;
-          legend.position.set(0, CAP_H + CAP_BEVEL + 0.004, 0);
-          legend.userData.base = k.color;
-          cap.add(legend);
-          legends.push(legend);
-
-          const glowGeo = new THREE.PlaneGeometry(k.w + 0.55, DEPTH + 0.55);
-          glowGeo.rotateX(-Math.PI / 2);
-          const glow = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({
-            map: glowTex, color: new THREE.Color(k.color), transparent: true, opacity: 0,
-            blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false
-          }));
-          glow.position.set(cx, DECK_TOP + 0.004, z);
-          glow.visible = false;
-          board.add(glow);
-          glows.push(glow);
-          x += k.w + GAP;
+          cap.userData = { key: k, off: 0, vel: 0 };
+          caps.push(cap);
+          keys.push(k);
+          x += w * U;
         });
       });
 
-      const shadowPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(30, 30),
-        new THREE.ShadowMaterial({ opacity: 0.2 })
-      );
+      // the typing angle: front edge down, lifted so the front edge sits on the ground
+      board.rotation.x = TILT;
+      board.position.y = Math.sin(TILT) * caseD / 2;
+
+      /* the shadow it sits in: a soft contact blob right under the case (the
+         thing that stops a render floating) plus the key light's cast shadow */
+      const blob = (() => {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+        const g = c.getContext('2d');
+        if ('filter' in g) g.filter = 'blur(14px)';
+        g.fillStyle = 'rgba(0,0,0,1)';
+        g.beginPath();
+        if (g.roundRect) g.roundRect(40, 40, 176, 112, 26); else g.rect(40, 40, 176, 112);
+        g.fill();
+        const t = new THREE.CanvasTexture(c);
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(caseW * 1.08, caseD * 1.3),
+          new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.26, depthWrite: false, color: 0x000000 }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.001;
+        m.renderOrder = -1;
+        return m;
+      })();
+      scene.add(blob);
+      const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
       shadowPlane.rotation.x = -Math.PI / 2;
       shadowPlane.position.y = -0.002;
       shadowPlane.receiveShadow = true;
@@ -444,13 +731,19 @@
       // a press: a deeper travel and a full click. On touch there is no hover,
       // so a tap IS the hover — it selects the key, then lets go a moment later.
       let touchT = 0;
+      let pressedAt = 0, pressSounded = false;
       this.addEventListener('pointerdown', e => {
         onMove(e);
         pressedAt = performance.now();
+        /* the click sounds HERE, inside the gesture, not a frame later from
+           the loop: that is the moment the browser lets audio start, and it
+           means a tap on a key that was never hovered still clicks */
+        ray.setFromCamera(ndc, camera);
+        pressSounded = !!ray.intersectObjects(hits, false)[0];
+        if (pressSounded) Sound.click(1, 0.95);
         if (e.pointerType !== 'mouse') { clearTimeout(touchT); touchT = setTimeout(onLeave, 1600); }
         pump();
       });
-      let pressedAt = 0;
 
       board.updateMatrixWorld(true);
       const bbox = new THREE.Box3().setFromObject(board);
@@ -458,20 +751,11 @@
       const bcenter = bbox.getCenter(new THREE.Vector3());
       const dir = new THREE.Vector3(0, 0.9, 1).normalize();
 
-      /* ---------- scroll-driven camera move ----------
-         The keyboard is a real 3D object, so the cinematic move available to it
-         is the one a camera makes, not one CSS can fake: as the Stack section
-         passes, the camera swings through a shallow arc around it and drops a
-         little, so the keycaps' perspective actually changes rather than the
-         whole render just sliding.
-
-         Only the DIRECTION changes — camDist is computed once per resize from
-         the base direction and held — so the keyboard never grows or shrinks
-         underneath the move, which would read as a zoom rather than an orbit.
-         The scroll position is pushed in from script.js (which is already
-         reading section rects in its read phase) instead of this component
-         measuring itself on every scroll. */
-      const MAX_YAW = 0.14;      // radians, ~8deg either side
+      /* ---------- scroll-driven camera ----------
+         The camera swings through a shallow arc (±8°) as the section passes
+         and drops a little at the ends, distance held so it never reads as a
+         zoom. Nothing else moves: the assembly animation was cut (round 2). */
+      const MAX_YAW = 0.14;
       const UP = new THREE.Vector3(0, 1, 0);
       const camDir = new THREE.Vector3();
       let camDist = 1;
@@ -480,12 +764,10 @@
       function placeCamera() {
         const t = Math.max(-1, Math.min(1, orbit));
         camDir.copy(dir);
-        // a touch lower at the ends of the swing, so the arc reads as a camera
-        // craning round the object rather than a flat turntable spin
         camDir.y = dir.y * (1 - 0.12 * Math.abs(t));
         camDir.normalize().applyAxisAngle(UP, t * MAX_YAW);
         camera.position.copy(camDir).multiplyScalar(camDist).add(bcenter);
-        camera.lookAt(bcenter.x, bcenter.y, bcenter.z);
+        camera.lookAt(bcenter);
       }
 
       const resize = () => {
@@ -497,218 +779,87 @@
         const projH = bsize.z * Math.sin(elev) + bsize.y * Math.cos(elev);
         const distV = projH / (2 * Math.tan(vFov / 2));
         const distH = (bsize.x / 2) / (Math.tan(vFov / 2) * camera.aspect);
-        // held: the orbit must not change how big the keyboard reads
-        camDist = Math.max(distV, distH) * 1.2;
+        // the side margin is tighter than the top one: on a phone the board
+        // is width-bound, and six keys across leave no pixels to waste
+        // desktop has room to spare: the board sits smaller in its frame there
+        camDist = Math.max(distV * 1.18, distH * 1.05) * (camera.aspect > 1.2 ? 1.28 : 1);
         placeCamera();
         camera.updateProjectionMatrix();
         renderer.render(scene, camera);
       };
-      resize();
-      new ResizeObserver(resize).observe(this);
 
-      /* p is 0..1 across the section's pass through the viewport; the swing is
-         centred on it so the keyboard is square-on as it sits mid-screen. */
+      /* p is 0..1 across the section's pass through the viewport; the swing
+         is centred on it so the keyboard is square-on as it sits mid-screen. */
+      /* ARRIVING AND LEAVING (round 9). Not the rejected assembly: the board
+         is always whole. It rises into place from below, turning and laying
+         back as it comes (a product reveal), settled by p .46 when it is
+         centred; and as the Contact painting dissolves over it (p .52-.66)
+         it lifts and turns away. Its ground shadow fades while it is up.
+         Both are eased in the loop like the orbit, so a flick is smooth. */
+      const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      let inA = 0, inT = 0, outA = 0, outT = 0, firstPose = true;
+      const BASE_Y = board.position.y;
+      function pose() {
+        const a = smooth(inA), b = smooth(outA);
+        /* it SETTLES onto its shadow from just above, never rises from
+           below: rising meant starting 0.9 under the ground, where the case
+           cut through the shadow plane and the frame's bottom edge (round 10,
+           "a glitch on its shadow") */
+        board.position.y = BASE_Y + 0.42 * a + 0.4 * b;
+        board.rotation.y = 0.42 * a - 0.3 * b;
+        board.rotation.x = TILT + 0.22 * a - 0.16 * b;
+        board.scale.setScalar(1 - 0.07 * a - 0.05 * b);
+        const up = Math.max(a, b);
+        blob.material.opacity = 0.26 * (1 - 0.9 * up);
+        shadowPlane.material.opacity = 0.22 * (1 - 0.75 * up);
+      }
       this.setOrbit = p => {
-        /* THE DROP IS TRIGGERED HERE TOO. The IntersectionObserver only reports
-           at its thresholds, so a scroll that passed the middle of the screen
-           between two of them never started the drop and the caps stayed
-           parked out of frame: a board with no keys. Scroll position arrives
-           here on every frame, so this check cannot be skipped. */
-        if (p > 0.3 && p < 0.85 && typeof startDrop === 'function') startDrop();
         const next = Math.max(-1, Math.min(1, (p - 0.5) * 2));
-        if (Math.abs(next - orbitTarget) < 0.0005) return;
-        orbitTarget = next;
+        const ni = REDUCE ? 0 : 1 - smooth((p - 0.18) / 0.28);
+        const no = REDUCE ? 0 : smooth((p - 0.52) / 0.14);
+        if (firstPose) {
+          // the first report is where the page already is: start there
+          firstPose = false; inA = inT = ni; outA = outT = no; orbit = orbitTarget = next;
+          pose(); placeCamera(); settle = 3; pump(); return;
+        }
+        if (Math.abs(next - orbitTarget) < 0.0005 && Math.abs(ni - inT) < 0.0005 && Math.abs(no - outT) < 0.0005) return;
+        orbitTarget = next; inT = ni; outT = no;
         pump();
       };
 
       let settle = 0;
-      /* Dark mode changes the ROOM, not the keyboard. This is a real PBR
-         render — an anodised deck reflecting an environment map, lit by a key
-         and a rim — so the physically honest move when someone turns the light
-         off is to dim the environment and warm the lamp, not to repaint the
-         object. The deck goes to a dark anodised finish because that is what
-         brushed aluminium looks like with nothing bright to reflect; the
-         keycap colours are left completely alone, because they are the
-         identity of the section.
-         Three.js cannot see a CSS custom property, so script.js calls this on
-         `themechange`. settle=3 + pump() forces frames: the loop is normally
-         parked unless the section is on screen and something is moving. */
-      /* ROUGHNESS AND METALNESS ARE PART OF THE THEME, not just colour. The deck
-         is polished anodised aluminium at metalness .55 / roughness .34, which
-         is right under a bright white environment — and badly wrong under a
-         dim one, because a dark room turns a polished surface into a few hard
-         specular streaks and nothing else. Reported as "too glossy".
-         Dark therefore takes the finish down to a matte bead-blast (roughness
-         .66, metalness .28) and drops the environment further, so the deck is
-         lit by the lamp rather than by reflections. Keycaps go slightly matte
-         too; their COLOURS are still never touched. */
-      /* THE DECK STAYS A TRUE METAL IN BOTH THEMES. `metalness` is a material
-         CLASS switch, not a shininess slider: a metal has no diffuse colour, a
-         dielectric has diffuse plus a white specular, and values in between
-         describe a material that does not exist. The first dark pass took it to
-         .28, which is a half-plastic hybrid — and a half-plastic hybrid is
-         exactly what "cheap" looks like. Appearance is controlled by ROUGHNESS
-         and by the environment (above), never by metalness.
-         Shadows go HARDER in dark, not softer: one lamp in a dark room casts a
-         crisper shadow than a studio does, and that shadow is what stops the
-         board floating off the page. */
-      const THEME = {
-        // light stays an aluminium board under a studio — it reads well and the
-        // two themes are never seen at once, so "silver anodised by day, black
-        // coated by night" is two plausible keyboards rather than a continuity
-        // error anyone can catch
-        // SILVER. Space grey was tried (round 7) and the user found it dull in
-        // both themes: "earlier white was better". The edge against the white
-        // page comes from a deeper contact shadow and the Turner behind it
-        // instead, never from darkening the board.
-        light: { env: 1.25, key: 1.25, keyColor: 0xffffff, rim: 0.35, deck: 0xdcdce2,
-                 deckRough: 0.34, deckMetal: 0.90, capRough: 0.42, shadowR: 4, capEmit: 0,
-                 capMix: 0, glow: 0, legendMix: 1, shadowOp: 0.34 }
-        /* DARK IS A DIELECTRIC. Rougher metal was still metal, and metal in a
-           dark room is all reflection — which is what "overly rendered" meant.
-           `metalness: 0` is as physically valid as 1; it was only the hybrid in
-           between that looked cheap, and a black keyboard case in real life IS
-           coated plastic or powder-coated, not bare anodised aluminium.
-           At metalness 0 the deck colour becomes real diffuse albedo instead of
-           a reflection tint, so it holds its form under a dim lamp rather than
-           dissolving into highlights.
-           Caps go to PBT rather than ABS: roughness .55 is the fine matte
-           texture of a good keycap, where .42 was the glossy injection-moulded
-           look. Rim comes down again and the shadow softens — a hard rim and a
-           crisp shadow are both "product render", not "keyboard on a desk". */
-        /* THE CAPS ARE THE SUBJECT AND A DARK ROOM STILL LIGHTS ITS SUBJECT.
-           They went dull because the room gave them almost nothing and the key
-           light was doing all the work alone. Three lifts, none of which touch
-           the deck's matte darkness:
-             - key up, since the cap tops face the lamp and the deck mostly does not
-             - roughness back to .46 — PBT is not dead matte, and that soft sheen
-               is what gives a cap top its form and lets colour read
-             - capEmit: a small self-lit term so the pigment stays SATURATED
-               instead of going muddy as it darkens. Safe here specifically
-               because the legends are separate unlit MeshBasicMaterial meshes,
-               so emissive cannot tint the white logos. */
-        // deck is blue-biased on purpose: the warm key light + warm env tint any
-        // neutral albedo brown (measured ~120,105,88 from a 154,154,160 input),
-        // so this is pre-corrected to land as an actual light grey on screen —
-        // requested after the matte-anodised grey still read as near-black.
-        /* DARK IS THE SAME KEYBOARD AT DUSK (2026-12-05, second pass). The
-           backlit version (glowing legends, light leaking round the caps) was
-           rejected as gaudy — "remove lights, keep it elegant". Nothing emits
-           light now. Each cap is a deep, muted version of its own colour (the
-           pigment pulled about halfway toward a warm near-black), legends are
-           ivory ink rather than glowing white, the deck is a matte charcoal one
-           step lighter than the page, and one soft overhead lamp does the
-           lighting. Every surface is rough enough that nothing reads as shiny. */
-        /* NO DARK VERSION (round 5). Three dark keyboards were tried and all
-           rejected: backlit ("awful"), smoked dusk caps ("haunted"), ivory caps
-           ("still bad"). The dark page now shows exactly the light keyboard,
-           lit the same way: `THEME.dark` is deliberately absent, and applyTheme
-           and buildEnv both fall back to light. Do not add one back. */
-      };
+      /* NO DARK VERSION (round 5). Three dark keyboards were tried and all
+         rejected: backlit ("awful"), smoked dusk caps ("haunted"), ivory caps
+         ("still bad"). The dark page shows exactly the light keyboard, lit the
+         same way. applyTheme stays because script.js calls it on themechange;
+         it only forces a redraw. Do not add a dark variant back. */
       this.applyTheme = (name, draw) => {
-        const t = THEME[name] || THEME.light;
-        buildEnv(THEME[name] ? name : 'light');
-        scene.environmentIntensity = t.env;
-        key.shadow.radius = t.shadowR;
-        key.intensity = t.key;
-        key.color.set(t.keyColor);
-        rim.intensity = t.rim;
-        deckMat.color.set(t.deck);
-        deckMat.roughness = t.deckRough;
-        deckMat.metalness = t.deckMetal;
-        capRough = t.capRough;
-        capTheme = t;
-        for (const k in capMats) tintCap(capMats[k]);
-        legends.forEach(l => {
-          // light: white legends. dark: the key's own colour, lifted toward white
-          // so it reads as lit rather than printed
-          l.material.color.set(t.legend || 0xffffff).lerp(new THREE.Color(l.userData.base), 1 - t.legendMix);
-        });
-        shadowPlane.material.opacity = t.shadowOp;
-        // `draw` is false for the initial application below: pump() closes over
-        // `looping`, which is not declared until further down, so calling it
-        // here would throw on its temporal dead zone. Boot draws its own first
-        // frame anyway — there is nothing to force this early.
         if (draw !== false) { settle = 3; pump(); }
       };
-      this.applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light', false);
+      buildEnv();
+      // lower than a metal case needed: on plastic a strong environment fills
+      // every face equally and the keys lose their form
+      scene.environmentIntensity = 0.55;
 
-      let pendCap = null;
-      let pendSince = 0;
-      let missSince = 0;
-      let hoverCap = null;
+      let pendCap = null, pendSince = 0, missSince = 0, hoverCap = null;
       const DWELL = 70;    // ms a new key must stay under the pointer before it wins
       const FORGIVE = 110; // ms of gap-misses tolerated before hover clears
 
-      /* ---------- the board assembles itself ----------
-         The deck is there first; the caps are held above the frame and DROP in,
-         one after another in reading order, each landing with a small bounce and
-         a click. It plays when the keyboard reaches the middle of the screen,
-         and resets once you have scrolled back above it, so coming down again
-         plays it again. Caps cast no shadow while parked out of frame, and each
-         one's backlight comes on as it lands. */
-      /* THE CAPS TREMBLE, THEY DO NOT FALL (round 4). The drop read as a gimmick.
-         Now the board is whole from the start, and when it comes into view the
-         caps settle in their housings: a few-hundredths-of-a-unit jitter that
-         dies away in about half a second, rippling across the board in reading
-         order, with a dry clack from some of them. */
-      const TREMBLE = 0.55;      // seconds each cap shakes
-      const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-      let assembled = REDUCE;    // reduced motion: the board is simply there
-      let dropStart = -1;        // performance.now() when the drop began, -1 idle
-      let lastT = 0;
-      caps.forEach((c, i) => {
-        // reading order with a little human unevenness
-        c.userData.delay = i * 13 + Math.random() * 40;
-        c.userData.phase = Math.random() * 6.28;
-        c.userData.lit = 1;
-        c.userData.sound = i % 3 === 0;
-      });
-      function park() {
-        if (REDUCE) return;
-        assembled = false; dropStart = -1;
-        caps.forEach(c => {
-          c.position.y = c.userData.baseY; c.rotation.x = 0; c.rotation.z = 0;
-          c.userData.down = false; c.userData.heard = false;
-        });
-        settle = 2;
+      function layout() {
+        caps.forEach(c => { c.position.y = CAP_BASE + c.userData.off; });
       }
-      park();
+      resize();
+      new ResizeObserver(resize).observe(this);
+
       let onScreen = false;
-      let dropFallback = 0;
-      function startDrop() {
-        if (assembled || dropStart >= 0) return;
-        dropStart = performance.now(); lastT = dropStart;
-        pump();
-      }
       const io = new IntersectionObserver(es => {
-        es.forEach(e => {
-          if (!e.isIntersecting) {
-            onScreen = false;
-            // scrolled back ABOVE the keyboard (it is now below the fold):
-            // re-park, so the next arrival assembles it again
-            if (e.boundingClientRect.top > 0) park();
-            return;
-          }
-          onScreen = true;
-          // fire once the keyboard is near the middle of the viewport, not at first sliver
-          const r = e.boundingClientRect, vh = window.innerHeight || 1;
-          const centred = Math.abs((r.top + r.height / 2) - vh / 2) < vh * 0.3;
-          if (centred) startDrop();
-        });
-        if (onScreen) {
-          pump();
-          // fallback: never leave the board empty. If it has been on screen for
-          // a beat and nothing has triggered the drop, drop anyway.
-          clearTimeout(dropFallback);
-          dropFallback = setTimeout(() => { if (onScreen) startDrop(); }, 1100);
-        }
+        es.forEach(e => { onScreen = e.isIntersecting; });
+        if (onScreen) pump();
       }, { threshold: [0, 0.35, 0.6, 0.85], rootMargin: '15% 0px' });
       io.observe(this);
 
       // the loop is only alive while the keyboard is actually on screen and
-      // the tab is visible; anything that can start motion calls pump() to
-      // restart it (hover, the arrival ripple, a tab coming back to the front)
+      // the tab is visible; anything that can start motion calls pump()
       let looping = false;
       const shouldRun = () => onScreen && !document.hidden;
       function pump() {
@@ -722,6 +873,22 @@
       function tick() {
         if (!shouldRun()) { looping = false; return; }
         const now = performance.now();
+        let moving = false;
+
+        // the camera eases toward the scroll's target rather than snapping,
+        // so a flicked scroll still produces a smooth move
+        const ease = (v, to, k) => Math.abs(to - v) > 0.0006 ? v + (to - v) * k : to;
+        if (orbit !== orbitTarget) {
+          orbit = ease(orbit, orbitTarget, 0.11);
+          placeCamera();
+          moving = true;
+        }
+        if (inA !== inT || outA !== outT) {
+          inA = ease(inA, inT, 0.09); outA = ease(outA, outT, 0.09);
+          pose();
+          moving = true;
+        }
+
         ray.setFromCamera(ndc, camera);
         const hit = ray.intersectObjects(hits, false)[0];
         const hitCap = hit ? hit.object.userData.cap : null;
@@ -736,70 +903,46 @@
           if (!missSince) missSince = now;
           else if (now - missSince > FORGIVE) { hoverCap = null; missSince = 0; }
         }
-        const name = (assembled && hoverCap) ? hoverCap.userData.key.name : '';
+        const name = hoverCap ? hoverCap.userData.key.name : '';
         if (name !== hoverName) {
           hoverName = name;
           if (name) Sound.tick(1, 1);
           self.dispatchEvent(new CustomEvent('techhover', { detail: { name }, bubbles: true }));
         }
-        let moving = false;
-        // the camera eases toward the scroll's target rather than snapping to
-        // it, so a flicked scroll still produces a smooth move
-        if (Math.abs(orbitTarget - orbit) > 0.0006) {
-          orbit += (orbitTarget - orbit) * 0.11;
-          placeCamera();
-          moving = true;
-        } else if (orbit !== orbitTarget) {
-          orbit = orbitTarget;
-          placeCamera();
-          moving = true;
-        }
-        if (!assembled && dropStart >= 0) {
-          let done = true;
-          caps.forEach(c => {
-            const u = c.userData;
-            if (u.down) return;
-            done = false;
-            const t = (now - dropStart - u.delay) / 1000;
-            if (t < 0) return;
-            if (t >= TREMBLE) {
-              c.position.y = u.baseY; c.rotation.x = 0; c.rotation.z = 0; u.down = true;
-              return;
-            }
-            if (!u.heard) { u.heard = true; if (u.sound) Sound.rattle(0.8, 0.9 + Math.random() * 0.3); }
-            // a quick decaying shake: lift, a rock side to side, a nod
-            const a = Math.exp(-t * 7.5) * (1 - t / TREMBLE);
-            c.position.y = u.baseY + 0.05 * a * Math.abs(Math.sin(t * 44 + u.phase));
-            c.rotation.z = 0.045 * a * Math.sin(t * 37 + u.phase);
-            c.rotation.x = 0.03 * a * Math.sin(t * 29 + u.phase * 1.7);
-          });
-          moving = true;
-          if (done) { assembled = true; dropStart = -1; }
-        }
-        glows.forEach((g, i) => {
-          const want = (capTheme ? capTheme.glow : 0) * caps[i].userData.lit;
-          if (Math.abs(g.material.opacity - want) > 0.003) {
-            g.material.opacity += (want - g.material.opacity) * 0.12;
-            g.visible = g.material.opacity > 0.003;
-            moving = true;
-          }
-        });
+
         const pressing = now - pressedAt < 160;
-        if (pressing && hoverCap && !hoverCap.userData.pressed) Sound.click(1, 0.95);
-        caps.forEach(c => { c.userData.pressed = pressing && hoverCap === c; });
+        if (pressing && hoverCap && !hoverCap.userData.pressed && !pressSounded) Sound.click(1, 0.95);
         if (pressing) moving = true;
-        if (assembled) caps.forEach(c => {
-          let y = c.userData.baseY;
-          if (hoverCap === c) y -= c.userData.pressed ? 0.2 : 0.11;
-          c.userData.targetY = y;
-          const dy = c.userData.targetY - c.position.y;
-          if (Math.abs(dy) > 0.0004) { c.position.y += dy * 0.24; moving = true; }
-          else c.position.y = c.userData.targetY;
+        // keys travel on a spring: quick down, a hint of overshoot coming back
+        caps.forEach(c => {
+          const u = c.userData;
+          u.pressed = pressing && hoverCap === c;
+          const target = hoverCap === c ? -(u.pressed ? PRESS_DIP : HOVER_DIP) : 0;
+          // stiffer and less damped: the key snaps down and rebounds like a
+          // switch, rather than easing
+          u.vel = u.vel * 0.5 + (target - u.off) * 0.42;
+          u.off += u.vel;
+          if (Math.abs(u.vel) > 0.0002 || Math.abs(target - u.off) > 0.0002) moving = true;
+          else { u.off = target; u.vel = 0; }
         });
+        if (moving) layout();
         if (moving) settle = 3;
         if (settle > 0) { renderer.render(scene, camera); settle--; }
         self._raf = requestAnimationFrame(tick);
       }
+      /* REFRESHED IN STACK OR CONTACT (round 12). The board boots lazily,
+         after script.js's onScroll has already run, and setOrbit was only
+         ever called by the NEXT scroll event, so a refresh left it square-on
+         and centred until you scrolled, when it snapped to its real pose
+         ("it gets prominent as I scroll"). Take the pose from where the page
+         is now, with the same formula script.js uses. */
+      {
+        const sec = this.closest('#stack') || this.parentElement;
+        const r = sec.getBoundingClientRect(), vh = window.innerHeight || 1;
+        this.setOrbit(Math.min(1, Math.max(0, (vh - r.top) / (vh + r.height))));
+      }
+      layout();
+      placeCamera();
       renderer.render(scene, camera);
       this._cleanup = () => {
         io.disconnect();

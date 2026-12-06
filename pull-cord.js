@@ -102,7 +102,7 @@
   function energy() {
     let e = 0;
     for (let i = 1; i < N; i++) e += Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]);
-    return e + Math.abs(tagV) * 40;
+    return e + Math.abs(tagV) * 40 + (led !== ledT ? 1 : 0);
   }
 
   /* A BRAIDED COTTON CORD. The chain (and the beads before it) read as shiny
@@ -116,7 +116,14 @@
   const CORD_W = 3.1;      // px
   const TWIST = 3.3;       // px between braid ticks
   const BELL_W = 13, BELL_H = 22;           // the ceramic pull
-  const PULL_W = BELL_W + 10, PULL_H = BELL_H + 8; // + shadow room
+  const PULL_W = BELL_W + 10, PULL_H = BELL_H + 12; // + shadow room and the LED
+  /* round 12: a LOCATOR LIGHT under the bell, a small half-dome LED, the
+     way a real pull switch has a glow so you can find it in the dark. A
+     full bulb (round 11) read as a cartoon. It glows softly by day and
+     comes up warm when the room goes dark, easing between the two. */
+  const LED_Y = BELL_H + 0.6, LED_W = 5.2;
+  const ledLevel = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 1 : 0.45);
+  let led = ledLevel(), ledT = led, ledAt = 0;
   const SS = 4;            // sprite supersample
   const pull = document.createElement('canvas');
   const pctx = pull.getContext('2d');
@@ -167,6 +174,27 @@
     c.strokeStyle = lo; c.globalAlpha = 0.35; c.lineWidth = 0.6;
     c.beginPath(); c.moveTo(cx - hw + 1.2, BELL_H - 2.2); c.lineTo(cx + hw - 1.2, BELL_H - 2.2); c.stroke();
     c.globalAlpha = 1;
+  }
+
+  // the LED: a frosted half-dome in the bell's mouth, lit at `led` (0..1)
+  function drawLed() {
+    const L = led, y = LED_Y, r = LED_W / 2;
+    const R = 16 + 10 * L;
+    const h = ctx.createRadialGradient(0, y + 0.5, 0.5, 0, y + 0.5, R);
+    h.addColorStop(0, `rgba(255,190,110,${0.55 * L})`);
+    h.addColorStop(0.3, `rgba(255,170,90,${0.18 * L})`);
+    h.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.fillStyle = h;
+    ctx.fillRect(-R, y + 0.5 - R, R * 2, R * 2);
+    const g = ctx.createRadialGradient(0, y + 0.2, 0.2, 0, y + 0.4, r + 0.4);
+    g.addColorStop(0, `rgba(255,250,232,${0.75 + 0.25 * L})`);
+    g.addColorStop(0.5, `rgba(255,214,150,${0.7 + 0.3 * L})`);
+    g.addColorStop(1, `rgba(236,160,84,${0.6 + 0.4 * L})`);
+    ctx.save();
+    ctx.shadowColor = `rgba(255,190,110,${0.9 * L})`; ctx.shadowBlur = 5 * L;
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, y, r, r * 0.62, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+    ctx.restore();
   }
 
   function buildSprites() { readTokens(); paintPull(); }
@@ -230,13 +258,19 @@
     ctx.translate(px[N - 1], py[N - 1]);
     ctx.rotate(-tagA);
     ctx.drawImage(pull, -PULL_W / 2, -1, PULL_W, PULL_H);
+    drawLed();
     ctx.restore();
     const bx = px[N - 1] + Math.sin(tagA) * 11, by = py[N - 1] + Math.cos(tagA) * 11;
     btn.style.transform = 'translate(' + (bx - 17) + 'px,' + (by - 22) + 'px)';
   }
 
-  function tick() {
+  function tick(now) {
     raf = 0;
+    const dt = ledAt ? Math.min(0.05, (now - ledAt) / 1000) : 1 / 60;
+    ledAt = now;
+    const dl = ledT - led;
+    led = Math.abs(dl) < 0.004 ? ledT : led + dl * (1 - Math.exp(-dt / 0.22));
+    if (led === ledT) ledAt = 0;
     step();
     draw();
     if (grabbed || energy() > 0.35) { running = true; raf = requestAnimationFrame(tick); }
@@ -344,6 +378,8 @@
   // the sprites bake the theme's colours, so they are re-rendered on a flip
   document.addEventListener('themechange', () => {
     btn.setAttribute('aria-label', label());
+    ledT = ledLevel();
+    if (reduce) led = ledT;
     buildSprites(); draw(); wake();
   });
   window.addEventListener('resize', () => { layout(); reset(); wake(); }, { passive: true });
