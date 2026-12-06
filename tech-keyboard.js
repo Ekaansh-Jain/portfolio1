@@ -876,6 +876,18 @@
         board.rotation.x = TILT + 0.22 * a - 0.16 * b;
         board.scale.setScalar(1 - 0.07 * a - 0.05 * b);
         const up = Math.max(a, b);
+        /* THE CONTACT SHADOW FOLLOWS THE BOARD (2026-12-06). It used to be a
+           flat patch fixed on the floor at the resting pose, so as the board
+           lifted and turned while scrolling, the key light's real cast shadow
+           turned with it and this one did not: two shadows out of line, the
+           "offset". It now turns with the board, slides to where the key light
+           actually throws it (the light is at (0.4, 10, 2.4), so every unit of
+           lift moves the shadow -0.04 in x and -0.24 in z), and spreads as the
+           board rises, the way a soft shadow does. */
+        const lift = board.position.y - BASE_Y;
+        blob.position.set(board.position.x - lift * 0.04, 0.001, board.position.z - lift * 0.24);
+        blob.rotation.z = board.rotation.y;
+        blob.scale.setScalar(board.scale.x * (1 + 0.35 * up));
         blob.material.opacity = 0.26 * (1 - 0.9 * up);
         shadowPlane.material.opacity = 0.22 * (1 - 0.75 * up);
       }

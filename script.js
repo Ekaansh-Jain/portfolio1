@@ -583,6 +583,11 @@
       : 'none';
     macwin.style.opacity = shown ? '1' : '0';
     macwin.style.transform = shown ? 'none' : MACWIN_REST;
+    /* the soft shadow on the painting belongs to the window: it was always
+       there, so it sat waiting in place while the window was still flying in
+       from Experience. `landed` brings it in as the window settles. */
+    const hinge = macwin.closest('.macwin-hinge');
+    if (hinge) hinge.classList.toggle('landed', shown);
   }
 
   function goProject(i) {
