@@ -694,24 +694,31 @@
   // hover: a pill follows the cursor and says what a click does. It is moved by
   // transform only; offsetX/Y are in the host's own (pre-transform) space, which
   // is exactly the space the pill is positioned in, even while #macwin is scaled.
+  /* round 12: the pill is FIXED to the viewport and placed at the pointer's
+     own clientX/Y. It used to live inside the window and be positioned from
+     the window's rect, but that window is always moving (the hover lift, the
+     carousel's scroll transform), so the rect read at the last pointermove
+     went stale and the pill drifted away from the cursor. */
   function hoverPill(host, text) {
     if (!matchMedia('(hover: hover)').matches) return;
     const pill = document.createElement('span');
     pill.className = 'hover-pill';
     pill.setAttribute('aria-hidden', 'true');
     pill.innerHTML = text + ' <i>&rarr;</i>';
-    host.appendChild(pill);
+    document.body.appendChild(pill);
     let x = 0, y = 0, raf = 0;
-    const place = () => { raf = 0; pill.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; };
-    const at = e => {
-      const r = host.getBoundingClientRect(), k = host.offsetWidth / (r.width || 1);
-      x = (e.clientX - r.left) * k; y = (e.clientY - r.top) * k;
-    };
-    host.addEventListener('pointerenter', e => { at(e); place(); host.classList.add('hovering'); });
+    const place = () => { raf = 0; pill.style.transform = 'translate3d(' + (x + 14) + 'px,' + (y + 16) + 'px,0)'; };
+    const at = e => { x = e.clientX; y = e.clientY; };
+    const hide = () => { pill.classList.remove('on'); host.classList.remove('hovering'); };
+    host.addEventListener('pointerenter', e => { at(e); place(); pill.classList.add('on'); host.classList.add('hovering'); });
     host.addEventListener('pointermove', e => { at(e); if (!raf) raf = requestAnimationFrame(place); });
-    host.addEventListener('pointerleave', () => host.classList.remove('hovering'));
+    host.addEventListener('pointerleave', hide);
+    // a click opens something on top: the pill must not be left behind
+    host.addEventListener('click', hide);
+    // a scroll can carry the window out from under a pointer that never moves
+    window.addEventListener('scroll', () => { if (pill.classList.contains('on') && !host.matches(':hover')) hide(); }, { passive: true });
   }
-  hoverPill($('#macwin-shot'), 'View project');
+  hoverPill($('#macwin-shot'), 'View');
   hoverPill(caseHeroEl, 'View full size');
   // the case screenshot opens full size; click or Esc closes it
   const lightbox = $('#shot-lightbox');
