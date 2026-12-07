@@ -888,8 +888,13 @@
         blob.position.set(board.position.x - lift * 0.04, 0.001, board.position.z - lift * 0.24);
         blob.rotation.z = board.rotation.y;
         blob.scale.setScalar(board.scale.x * (1 + 0.35 * up));
-        blob.material.opacity = 0.26 * (1 - 0.9 * up);
-        shadowPlane.material.opacity = 0.22 * (1 - 0.75 * up);
+        /* 2026-12-07: a floor shadow left under a board that has lifted away
+           reads as a detached grey slab ("the shadow when it goes up"). Both
+           shadows are gone by the time it is a third of the way up, so the
+           board takes its shadow with it rather than leaving it behind. */
+        const k = 1 - smooth(Math.min(1, up / 0.35));
+        blob.material.opacity = 0.26 * k;
+        shadowPlane.material.opacity = 0.22 * k;
       }
       this.setOrbit = p => {
         const next = Math.max(-1, Math.min(1, (p - 0.5) * 2));

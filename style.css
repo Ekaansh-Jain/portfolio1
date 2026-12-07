@@ -143,14 +143,16 @@ a:hover{color:rgb(var(--ink-dim))}
    words go with the first screen and do not come back until you return to it.
    No peek, no reappearing toolbar. The brand wordmark is gone too — the only
    screen these words appear on is the one with the name set at 160px. */
-#nav{position:fixed;top:0;left:0;right:0;z-index:50;pointer-events:none;
-  opacity:var(--nav-fade,1)}
+/* the fade is on the WORDS only (#nav-inner). On #nav itself it took the
+   1px #progress hairline with it, so the scroll tracker vanished as soon as
+   you left the first screen, the one place it is actually useful. */
+#nav{position:fixed;top:0;left:0;right:0;z-index:50;pointer-events:none}
 /* Words RIGHT, chain LEFT. They were the other way round and the composition
    read wrong: the chain landed on the same side as the "AI Engineer" tag, which
    already anchors the lower right, so the top right was crowded and the top
    left empty. Swapped, the two objects sit on opposite diagonals and the hero
    is balanced. Text one side, object the other — just the other way. */
-#nav-inner{height:72px;display:flex;align-items:center;justify-content:flex-end;padding:0 56px;position:relative}
+#nav-inner{opacity:var(--nav-fade,1);height:72px;display:flex;align-items:center;justify-content:flex-end;padding:0 56px;position:relative}
 /* Bigger and further apart. At 12.5px with a 26px gap these read as the
    footnotes of a toolbar that no longer exists; at 15px with a 46px gap they
    read as four words placed on the page, which is what they now are. The gap is
