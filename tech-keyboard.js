@@ -864,17 +864,25 @@
          Both are eased in the loop like the orbit, so a flick is smooth. */
       const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
       let inA = 0, inT = 0, outA = 0, outT = 0, firstPose = true;
-      const BASE_Y = board.position.y;
       function pose() {
         const a = smooth(inA), b = smooth(outA);
         /* it SETTLES onto its shadow from just above, never rises from
            below: rising meant starting 0.9 under the ground, where the case
            cut through the shadow plane and the frame's bottom edge (round 10,
            "a glitch on its shadow") */
-        board.position.y = BASE_Y + 0.42 * a + 0.4 * b;
         board.rotation.y = 0.42 * a - 0.3 * b;
         board.rotation.x = TILT + 0.22 * a - 0.16 * b;
         board.scale.setScalar(1 - 0.07 * a - 0.05 * b);
+        /* 2026-12-07: IT NEVER LEAVES THE GROUND. Any lift opened a gap
+           between the frame and its shadow ("it separates, there is a gap",
+           reported twice), however the shadow was faded. The board now only
+           turns, tilts and shrinks, and is re-seated every frame so its
+           lowest corner touches y = 0. Euler XYZ = yaw inside the tilt, so
+           the lowest bottom-face point is the corner furthest forward after
+           the yaw: y = -sin(tilt) * s * (W/2 |sin yaw| + D/2 cos yaw). */
+        const ry = board.rotation.y;
+        board.position.y = Math.sin(board.rotation.x) * board.scale.x *
+          (caseW / 2 * Math.abs(Math.sin(ry)) + caseD / 2 * Math.cos(ry));
         const up = Math.max(a, b);
         /* THE CONTACT SHADOW FOLLOWS THE BOARD (2026-12-06). It used to be a
            flat patch fixed on the floor at the resting pose, so as the board
@@ -884,17 +892,13 @@
            actually throws it (the light is at (0.4, 10, 2.4), so every unit of
            lift moves the shadow -0.04 in x and -0.24 in z), and spreads as the
            board rises, the way a soft shadow does. */
-        const lift = board.position.y - BASE_Y;
-        blob.position.set(board.position.x - lift * 0.04, 0.001, board.position.z - lift * 0.24);
+        blob.position.set(board.position.x, 0.001, board.position.z);
         blob.rotation.z = board.rotation.y;
-        blob.scale.setScalar(board.scale.x * (1 + 0.35 * up));
-        /* 2026-12-07: a floor shadow left under a board that has lifted away
-           reads as a detached grey slab ("the shadow when it goes up"). Both
-           shadows are gone by the time it is a third of the way up, so the
-           board takes its shadow with it rather than leaving it behind. */
-        const k = 1 - smooth(Math.min(1, up / 0.35));
-        blob.material.opacity = 0.26 * k;
-        shadowPlane.material.opacity = 0.22 * k;
+        blob.scale.setScalar(board.scale.x);
+        /* the board is always seated now, so the shadows stay at full
+           strength; they only soften a touch while it is turned away */
+        blob.material.opacity = 0.26 * (1 - 0.25 * up);
+        shadowPlane.material.opacity = 0.22 * (1 - 0.25 * up);
       }
       this.setOrbit = p => {
         const next = Math.max(-1, Math.min(1, (p - 0.5) * 2));

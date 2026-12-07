@@ -1406,7 +1406,8 @@
       // the scene sits over Stack the whole time it is invisible, so it must
       // not swallow the keyboard's hover until it is actually readable
       if (contactScene) contactScene.classList.toggle('live', raw > 0.35);
-      contactArt.classList.toggle('settled', raw >= 0.999);
+      contactArt.classList.toggle('alive', raw > 0.001);
+      document.documentElement.classList.toggle('at-end', raw > 0.5);
       // promoted only while the dissolve is live — see .contact-art.warm
       contactArt.classList.toggle('warm', raw > 0.001 && raw < 0.999);
       if (contactTitle) {

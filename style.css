@@ -833,8 +833,16 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    Two constant-filter layers cross-faded on --f instead. The element itself now
    carries no filter at all, which also means its ::after veil is finally clean
    (it was being run through the parent's grade). */
+/* 2026-12-07: THE PAINTING BREATHES FROM THE MOMENT IT APPEARS. It used to
+   zoom 1.1 -> 1.06 with the scroll, sit still, and only start drifting at the
+   very bottom (.settled), and leaving the bottom snapped the drift back: the
+   "zooms in, then starts breathing" glitch. Now one slow breath runs the
+   whole time the scene is on screen (.alive), with no scroll-driven scale at
+   all, and pauses in place rather than resetting when it is scrolled away. */
 .contact-art{position:absolute;inset:0;--p:0;--f:0;--ps:0;opacity:calc(var(--p) * var(--adapt));
-  transform:scale(calc(1.1 - .04*var(--ps)));transition:opacity .12s linear}
+  transform:scale(1.06);transition:opacity .12s linear;
+  animation:contactBreath 9s ease-in-out infinite alternate;animation-play-state:paused}
+.contact-art.alive{animation-play-state:running}
 .contact-art::before,.contact-soft{content:'';position:absolute;inset:0;
   background-size:cover;background-position:32% 42%}
 /* resolved: the grade the old chain reached at --p 1, baked in */
@@ -859,8 +867,13 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 /* no `filter` in this list any more — there is none left to promote for */
 .contact-art.warm{will-change:opacity,transform}
 .contact-art.warm .contact-soft{will-change:opacity}
-.contact-art.settled{animation:contactDrift 26s ease-in-out .3s infinite alternate}
-@keyframes contactDrift{from{transform:scale(1.06) translate(0,0)}to{transform:scale(1.12) translate(-1%,-1%)}}
+@keyframes contactBreath{from{transform:scale(1.06) translate(0,0)}to{transform:scale(1.11) translate(-.8%,-.6%)}}
+@media (prefers-reduced-motion: reduce){.contact-art{animation:none}}
+/* past the end of the page (the rubber-band overscroll) the canvas showed
+   the white paper under a dark scene. While Contact holds the screen the
+   root takes the colour of the painting's foot instead. */
+html.at-end{background:#393c38}
+:root[data-theme="dark"].at-end{background:#161613}
 .contact-floor{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:32px;padding:0 56px 64px;flex-wrap:wrap}
 /* --pb is --p quantised (see script.js) and drives the blur ALONE. The blur
    stays because a display line this size genuinely reads as coming into focus,
