@@ -71,6 +71,7 @@
       headline: 'Information-flow control for AI agents',
       term: 'trifectaguard',
       image: 'uploads/proj-trifecta.jpg',
+      video: 'uploads/proj-trifecta.mp4',
       slug: 'trifectaguard',
       summary: "Stops an agent leaking your secrets by tracking what it has read, not what the injection says.",
       stats: [["3", "ways to ship: hooks, MCP proxy, library"], ["0", "credentials out of a tainted session"], ["PyPI", "published"]],
@@ -87,6 +88,7 @@
       headline: '51.4% reduction in grid import',
       shot: 'forecast / trading dashboard',
       image: 'uploads/proj-energy.jpg',
+      video: 'uploads/proj-energy.mp4',
       slug: 'p2p-energy',
       summary: "A trading agent that gets careful exactly when its forecast is unsure.",
       stats: [["51.4%", "less grid import"], ["90%", "coverage prediction intervals"], ["14", "real households"]],
@@ -166,6 +168,41 @@
      image (uploads/proj-*.jpg), so this is empty. */
   const APPS = {};
   const appHTML = name => APPS[name] || '';
+  /* LIVE WINDOWS (2026-12-07). A project with `video` plays a recorded loop
+     (built from ../uploads/mockups/*-anim.html by record.mjs) over its still.
+     A video plays only while it is on screen AND its panel is the active
+     one; everything else stays paused, so five windows never decode at once.
+     preload none + the still as poster: nothing downloads until it plays.
+     Reduced motion keeps the still. */
+  const VIDS = [];
+  const vidSeen = new WeakMap();
+  const vidReduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const vidIO = 'IntersectionObserver' in window
+    ? new IntersectionObserver(es => { es.forEach(e => vidSeen.set(e.target, e.isIntersecting)); syncVideos(); }, { threshold: 0.15 })
+    : null;
+  function addVideo(host, c) {
+    const v = document.createElement('video');
+    v.className = 'shot-video';
+    v.muted = true; v.loop = true; v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
+    v.preload = 'none'; v.poster = c.image; v.src = c.video;
+    host.appendChild(v);
+    VIDS.push(v);
+    if (vidIO) vidIO.observe(v);
+    return v;
+  }
+  function syncVideos() {
+    for (let i = VIDS.length - 1; i >= 0; i--) {
+      const v = VIDS[i];
+      if (!v.isConnected) { if (vidIO) vidIO.unobserve(v); VIDS.splice(i, 1); continue; }
+      const panel = v.closest('.panel');
+      const on = !vidReduce && !document.hidden && vidSeen.get(v) === true && (!panel || panel.classList.contains('on'));
+      if (on && v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      else if (!on && !v.paused) v.pause();
+    }
+  }
+  document.addEventListener('visibilitychange', syncVideos);
+
   // the carousel's panels and progress ticks are built from CASES, so adding a
   // project is one entry in that array and nothing else
   (function buildProjects() {
@@ -181,6 +218,7 @@
       el.setAttribute('aria-label', c.title + (c.image ? ' interface' : ' app screen'));
       if (c.image) el.style.setProperty('--shot', "url('" + c.image + "')");
       else el.innerHTML = appHTML(c.term);
+      if (c.video) addVideo(el, c);
       shot.appendChild(el);
       const t = document.createElement('div');
       t.className = 'track-track';
@@ -523,6 +561,7 @@
       el.style.clipPath = n < i ? 'inset(0 100% 0 0)' : n > i ? 'inset(0 0 0 100%)' : 'inset(0)';
     });
     activeSlugEl.textContent = CASES[i].slug;
+    syncVideos();
     if (lastActive !== i) {
       lastActive = i;
       activeTitleEl.style.transition = 'none';
@@ -615,6 +654,8 @@
       el.classList.add('shot');
       el.innerHTML = '';
       el.style.setProperty('--shot', 'url("' + c.image + '")');
+      // only the case page's own window plays; the "next" peek keeps its still
+      if (c.video && el === caseHeroEl) { addVideo(el, c); syncVideos(); }
     } else {
       el.classList.toggle('shot', false);
       el.style.removeProperty('--shot');
