@@ -633,6 +633,9 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 /* ---------- stack ---------- */
 .stack-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:center;width:100%;padding:0}
 .tech-keyboard-el{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;width:min(920px,88vw);height:min(54vh,540px);display:block;opacity:0;transition:opacity 1s cubic-bezier(.16,1,.3,1)}
+/* the halo shadow reaches past the canvas; feather the canvas edge so it
+   dies out instead of stopping at a hard line ("a weird box around it") */
+.tech-keyboard-el canvas{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 48px,#000 calc(100% - 44px),transparent 100%),linear-gradient(to right,transparent 0,#000 72px,#000 calc(100% - 72px),transparent 100%);-webkit-mask-composite:source-in;mask-image:linear-gradient(to bottom,transparent 0,#000 48px,#000 calc(100% - 44px),transparent 100%),linear-gradient(to right,transparent 0,#000 72px,#000 calc(100% - 72px),transparent 100%);mask-composite:intersect}
 .stack-wrap.in .tech-keyboard-el{opacity:1}
 .stack-caption{margin-top:40px;text-align:center;min-height:52px;opacity:0;transition:opacity .8s cubic-bezier(.16,1,.3,1) .5s}
 .stack-wrap.in .stack-caption{opacity:1}

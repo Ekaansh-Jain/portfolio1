@@ -748,8 +748,11 @@
         const g = c.getContext('2d');
         if ('filter' in g) g.filter = `blur(${blurPx}px)`;
         g.fillStyle = `rgba(0,0,0,${op})`;
+        /* 2026-12-07: the margin must be at least 3x the blur on EVERY side,
+           or the blur is cut by the canvas edge and the plane shows as a
+           faint rectangle ("a weird box around the keyboard"). */
         g.beginPath();
-        if (g.roundRect) g.roundRect(pad, pad * 0.75, 512 - pad * 2, 384 - pad * 1.5, 40); else g.rect(pad, pad * 0.75, 512 - pad * 2, 384 - pad * 1.5);
+        if (g.roundRect) g.roundRect(pad, pad, 512 - pad * 2, 384 - pad * 2, 40); else g.rect(pad, pad, 512 - pad * 2, 384 - pad * 2);
         g.fill();
         return new THREE.CanvasTexture(c);
       };
@@ -761,9 +764,9 @@
       };
       const blob = new THREE.Group();
       // ambient halo: wide and faint, reaching well past every side
-      const halo = shadowMesh(softRect(46, 120, 1), caseW * 1.75, caseD * 2.3, 0.34, 0.0006);
+      const halo = shadowMesh(softRect(32, 104, 1), caseW * 1.75, caseD * 2.7, 0.34, 0.0006);
       // the old contact patch, a touch fuller
-      const body = shadowMesh(softRect(26, 80, 1), caseW * 1.3, caseD * 1.7, 0.36, 0.0008);
+      const body = shadowMesh(softRect(24, 76, 1), caseW * 1.3, caseD * 1.9, 0.36, 0.0008);
       // contact line: hugs the footprint, dark, barely blurred
       const edge = shadowMesh(softRect(10, 30, 1), caseW * 1.08, caseD * 1.16, 0.42, 0.001);
       blob.add(halo, body, edge);
