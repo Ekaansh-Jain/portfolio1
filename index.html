@@ -59,8 +59,9 @@
       <a href="uploads/ekaanshjain_resume.pdf" download="Ekaansh-Jain-Resume.pdf" class="nav-resume">Résumé<span class="dl-arrow" aria-hidden="true">&darr;</span></a>
     </div>
   </div>
-  <div id="progress"></div>
 </div>
+<!-- the scroll tracker lives OUTSIDE #nav: it must blend with the page itself -->
+<div id="progress" aria-hidden="true"></div>
 
 <!-- CASE STUDY OVERLAY -->
 <div id="case-overlay" class="case-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="case-title">
@@ -203,7 +204,10 @@
   <div class="contact-scene">
     <div class="contact-art"><span class="contact-soft"></span></div>
     <div class="contact-floor">
-      <div class="contact-title">Let's<br>talk.</div>
+      <div class="contact-head">
+        <div class="label-rail contact-label">Contact</div>
+        <div class="contact-title">Let's talk.</div>
+      </div>
       <div class="contact-links">
         <a href="mailto:ekaanshofficial13@gmail.com" class="contact-link">
           <span class="contact-link-name">Email</span>

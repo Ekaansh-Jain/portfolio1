@@ -184,7 +184,18 @@ a:hover .dl-arrow{translate:0 2px}
   #nav .nav-links a{animation:none}
   #nav .nav-links a::after{transition:none}
 }
-#progress{position:absolute;left:0;top:0;height:1px;width:0%;background:rgb(var(--ink))}
+/* THE SCROLL TRACKER (2026-12-07: "glitchy, and not visible in light mode").
+   It was 1px of --ink inside #nav: black on the dark Contact scene in light
+   mode, white on it in dark, so it vanished over whichever part of the page
+   was the same tone as the ink, and its width was a layout change every
+   scroll frame that snapped to whole pixels. Now it is a full-width 2px bar
+   at the root, scaled (compositor only, sub-pixel smooth), drawn white with
+   mix-blend-mode:difference, so it inverts whatever is under it: dark over
+   paper and pale paintings, light over the night page and the sunrise. It
+   must stay OUT of #nav: a fixed, z-indexed parent is its own stacking
+   context, and the blend would only see that empty layer. */
+#progress{position:fixed;left:0;top:0;width:100%;height:2px;z-index:51;pointer-events:none;
+  background:#fff;mix-blend-mode:difference;transform-origin:0 50%;transform:scaleX(0)}
 
 /* ---------- case overlay ---------- */
 /* One page per project, read top to bottom: title + summary + three numbers,
@@ -880,7 +891,14 @@ html.at-end{background:#393c38}
    but two things about it were expensive: it was driven by the smooth --p, so
    every frame was a fresh radius, and `transition:filter` had the browser
    generating radii between scroll frames as well. Ten steps, no transition. */
-.contact-title{font-size:clamp(56px,10vw,168px);font-weight:400;letter-spacing:-.025em;line-height:.88;--p:0;--pb:0;opacity:var(--p);transform:translateY(calc(84px * (1 - var(--p)))) scale(calc(1 + .05*(1 - var(--p))));filter:blur(calc(16px * (1 - var(--pb))));transition:opacity .12s linear,transform .12s linear}
+/* 2026-12-07: QUIET, LIKE A SECTION. The 168px two-line poster was the
+   loudest thing on the page and did not match it. Contact now speaks like
+   Experience / Projects / Stack: the same small label over a hairline rule,
+   then one calm line at about the size of the Experience copy. */
+.contact-head{display:flex;flex-direction:column;gap:clamp(22px,3vh,34px)}
+.contact-label{width:clamp(120px,13vw,190px);color:rgba(244,242,238,.72);border-top-color:rgba(244,242,238,.3);
+  --p:0;opacity:var(--p);transition:opacity .12s linear}
+.contact-title{font-size:clamp(38px,4.6vw,72px);font-weight:400;letter-spacing:-.03em;line-height:1;--p:0;--pb:0;opacity:var(--p);transform:translateY(calc(30px * (1 - var(--p))));filter:blur(calc(8px * (1 - var(--pb))));transition:opacity .12s linear,transform .12s linear}
 .contact-links{display:flex;flex-direction:column;align-items:flex-end;gap:20px}
 .contact-link{display:flex;flex-direction:column;align-items:flex-end;text-align:right;--p:0;opacity:var(--p);transform:translateY(calc(30px * (1 - var(--p))));transition:opacity .12s linear,transform .12s linear,translate .3s cubic-bezier(.22,1,.36,1)}
 .contact-link-name{font-size:clamp(17px,1.7vw,22px);letter-spacing:-.02em;color:#f4f2ee;background-image:linear-gradient(#f4f2ee,#f4f2ee);background-size:0 1px;background-repeat:no-repeat;background-position:100% 100%;padding-bottom:3px;transition:background-size .38s cubic-bezier(.16,1,.3,1),opacity .38s}

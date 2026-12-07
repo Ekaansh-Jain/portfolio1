@@ -927,6 +927,7 @@
   const contactScene = $('.contact-scene');
   const contactArt = $('.contact-art');
   const contactTitle = $('.contact-title');
+  const contactLabel = $('.contact-label');
   const contactLinkEls = $$('.contact-link');
   const contactFoot = contactEl && contactEl.querySelector('.footer-row');
   const contactPlacard = (() => {
@@ -1165,7 +1166,7 @@
       }
     }
 
-    progressEl.style.width = (docH > 0 ? Math.min(100, (y / docH) * 100) : 0) + '%';
+    progressEl.style.transform = 'scaleX(' + (docH > 0 ? Math.min(1, Math.max(0, y / docH)) : 0).toFixed(4) + ')';
 
     if (projRect) {
       const r = projRect;
@@ -1413,6 +1414,7 @@
       if (contactTitle) {
         const pt = map(raw, 0.08, 0.42);
         contactTitle.style.setProperty('--p', pt);
+        if (contactLabel) contactLabel.style.setProperty('--p', pt);
         // --pb drives the headline's blur alone, quantised. The line is opaque
         // text rather than a full-viewport image, so ten radii across the whole
         // reveal is cheap — and it is no longer transitioned, which is what was

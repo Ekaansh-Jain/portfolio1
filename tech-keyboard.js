@@ -736,21 +736,38 @@
 
       /* the shadow it sits in: a soft contact blob right under the case (the
          thing that stops a render floating) plus the key light's cast shadow */
-      const blob = (() => {
-        const c = document.createElement('canvas'); c.width = 256; c.height = 192;
+      /* 2026-12-07, "more shadow all around it, more realistic": the
+         contact blob alone only darkened a patch under the frame. A real
+         object on a surface has TWO shadows besides the cast one: a tight,
+         dark contact line hugging every edge (almost no light reaches
+         there), and a wide, faint ambient halo spreading on all four sides
+         (the sky is blocked over a big area). Both are soft canvases, both
+         children of one group so pose() moves them together. */
+      const softRect = (blurPx, pad, op) => {
+        const c = document.createElement('canvas'); c.width = 512; c.height = 384;
         const g = c.getContext('2d');
-        if ('filter' in g) g.filter = 'blur(14px)';
-        g.fillStyle = 'rgba(0,0,0,1)';
+        if ('filter' in g) g.filter = `blur(${blurPx}px)`;
+        g.fillStyle = `rgba(0,0,0,${op})`;
         g.beginPath();
-        if (g.roundRect) g.roundRect(40, 40, 176, 112, 26); else g.rect(40, 40, 176, 112);
+        if (g.roundRect) g.roundRect(pad, pad * 0.75, 512 - pad * 2, 384 - pad * 1.5, 40); else g.rect(pad, pad * 0.75, 512 - pad * 2, 384 - pad * 1.5);
         g.fill();
-        const t = new THREE.CanvasTexture(c);
-        const m = new THREE.Mesh(new THREE.PlaneGeometry(caseW * 1.08, caseD * 1.3),
-          new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.26, depthWrite: false, color: 0x000000 }));
-        m.rotation.x = -Math.PI / 2; m.position.y = 0.001;
-        m.renderOrder = -1;
+        return new THREE.CanvasTexture(c);
+      };
+      const shadowMesh = (tex, sx, sz, op, y) => {
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, depthWrite: false, color: 0x000000 }));
+        m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = -1;
         return m;
-      })();
+      };
+      const blob = new THREE.Group();
+      // ambient halo: wide and faint, reaching well past every side
+      const halo = shadowMesh(softRect(46, 120, 1), caseW * 1.75, caseD * 2.3, 0.34, 0.0006);
+      // the old contact patch, a touch fuller
+      const body = shadowMesh(softRect(26, 80, 1), caseW * 1.3, caseD * 1.7, 0.36, 0.0008);
+      // contact line: hugs the footprint, dark, barely blurred
+      const edge = shadowMesh(softRect(10, 30, 1), caseW * 1.08, caseD * 1.16, 0.42, 0.001);
+      blob.add(halo, body, edge);
+      blob.userData.parts = [[halo, 0.34], [body, 0.36], [edge, 0.42]];
       scene.add(blob);
       const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
       shadowPlane.rotation.x = -Math.PI / 2;
@@ -892,12 +909,12 @@
            actually throws it (the light is at (0.4, 10, 2.4), so every unit of
            lift moves the shadow -0.04 in x and -0.24 in z), and spreads as the
            board rises, the way a soft shadow does. */
-        blob.position.set(board.position.x, 0.001, board.position.z);
-        blob.rotation.z = board.rotation.y;
+        blob.position.set(board.position.x, 0, board.position.z);
+        blob.rotation.y = board.rotation.y;
         blob.scale.setScalar(board.scale.x);
         /* the board is always seated now, so the shadows stay at full
            strength; they only soften a touch while it is turned away */
-        blob.material.opacity = 0.26 * (1 - 0.25 * up);
+        for (const [m, o] of blob.userData.parts) m.material.opacity = o * (1 - 0.25 * up);
         shadowPlane.material.opacity = 0.22 * (1 - 0.25 * up);
       }
       this.setOrbit = p => {

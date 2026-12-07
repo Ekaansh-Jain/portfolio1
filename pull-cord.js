@@ -122,7 +122,8 @@
      full bulb (round 11) read as a cartoon. It glows softly by day and
      comes up warm when the room goes dark, easing between the two. */
   const LED_Y = BELL_H + 0.6, LED_W = 5.2;
-  const ledLevel = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 1 : 0.45);
+  // 2026-12-07: brighter on request (was 1 / .45)
+  const ledLevel = () => (document.documentElement.getAttribute('data-theme') === 'dark' ? 1.3 : 0.75);
   let led = ledLevel(), ledT = led, ledAt = 0;
   const SS = 4;            // sprite supersample
   const pull = document.createElement('canvas');
@@ -203,9 +204,9 @@
       ctx.scale(1, 0.85);
       const PR = 30;
       const pool = ctx.createRadialGradient(0, -6, 0, 0, 0, PR);
-      pool.addColorStop(0, `rgba(255,206,150,${0.12 * beam})`);
-      pool.addColorStop(0.3, `rgba(255,198,140,${0.065 * beam})`);
-      pool.addColorStop(0.6, `rgba(255,190,130,${0.022 * beam})`);
+      pool.addColorStop(0, `rgba(255,206,150,${0.2 * beam})`);
+      pool.addColorStop(0.3, `rgba(255,198,140,${0.11 * beam})`);
+      pool.addColorStop(0.6, `rgba(255,190,130,${0.04 * beam})`);
       pool.addColorStop(1, 'rgba(255,186,124,0)');
       ctx.fillStyle = pool;
       ctx.beginPath(); ctx.arc(0, 0, PR, 0, Math.PI * 2); ctx.fill();
@@ -214,14 +215,14 @@
       ctx.save();
       ctx.translate(0, top); ctx.scale(1, 0.55);
       const n = ctx.createRadialGradient(0, 0, 0, 0, 0, rx + 4);
-      n.addColorStop(0, `rgba(255,240,215,${0.30 * beam})`);
+      n.addColorStop(0, `rgba(255,240,215,${0.45 * beam})`);
       n.addColorStop(1, 'rgba(255,230,200,0)');
       ctx.fillStyle = n;
       ctx.beginPath(); ctx.ellipse(0, 0, rx + 4, rx + 4, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
     // 2. the inside of the rim, lit from below: a hairline arc at the lip
-    ctx.strokeStyle = `rgba(255,222,180,${0.55 * L})`;
+    ctx.strokeStyle = `rgba(255,222,180,${Math.min(1, 0.7 * L)})`;
     ctx.lineWidth = 0.55;
     ctx.beginPath(); ctx.ellipse(0, y - 0.1, rx + 0.9, ry + 0.35, 0, Math.PI, Math.PI * 2); ctx.stroke();
     // 1. the diffuser: near white in the middle, warm at the edge
