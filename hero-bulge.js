@@ -39,6 +39,7 @@
                           // (tutorial: 0.7 units at camera z = 5)
   const LERP = 0.1;     // mouse follow easing, as in the tutorial
   const SEGMENTS = 254;
+  const COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
   const inner = document.querySelector('.hero-inner');
   const measureEl = document.getElementById('hero-name-measure');
