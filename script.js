@@ -71,7 +71,6 @@
       headline: 'Information-flow control for AI agents',
       term: 'trifectaguard',
       image: 'uploads/proj-trifecta.jpg',
-      video: 'uploads/proj-trifecta.mp4',
       slug: 'trifectaguard',
       summary: "Stops an agent leaking your secrets by tracking what it has read, not what the injection says.",
       stats: [["3", "ways to ship: hooks, MCP proxy, library"], ["0", "credentials out of a tainted session"], ["PyPI", "published"]],
@@ -88,7 +87,6 @@
       headline: '51.4% reduction in grid import',
       shot: 'forecast / trading dashboard',
       image: 'uploads/proj-energy.jpg',
-      video: 'uploads/proj-energy.mp4',
       slug: 'p2p-energy',
       summary: "A trading agent that gets careful exactly when its forecast is unsure.",
       stats: [["51.4%", "less grid import"], ["90%", "coverage prediction intervals"], ["14", "real households"]],
@@ -168,40 +166,21 @@
      image (uploads/proj-*.jpg), so this is empty. */
   const APPS = {};
   const appHTML = name => APPS[name] || '';
-  /* LIVE WINDOWS (2026-12-07). A project with `video` plays a recorded loop
-     (built from ../uploads/mockups/*-anim.html by record.mjs) over its still.
-     A video plays only while it is on screen AND its panel is the active
-     one; everything else stays paused, so five windows never decode at once.
-     preload none + the still as poster: nothing downloads until it plays.
-     Reduced motion keeps the still. */
-  const VIDS = [];
-  const vidSeen = new WeakMap();
-  const vidReduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const vidIO = 'IntersectionObserver' in window
-    ? new IntersectionObserver(es => { es.forEach(e => vidSeen.set(e.target, e.isIntersecting)); syncVideos(); }, { threshold: 0.15 })
-    : null;
-  function addVideo(host, c) {
-    const v = document.createElement('video');
-    v.className = 'shot-video';
-    v.muted = true; v.loop = true; v.playsInline = true;
-    v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true');
-    v.preload = 'none'; v.poster = c.image; v.src = c.video;
-    host.appendChild(v);
-    VIDS.push(v);
-    if (vidIO) vidIO.observe(v);
-    return v;
+
+  /* PHONE-SIZED SCREENSHOTS (2026-12-08). The project shots are 2560x1440 —
+     3.69 MP each, five of them, and on a 375px phone the page was decoding
+     ~33 MP / ~130 MB of bitmap for a 750-device-pixel-wide screen. That is
+     past iOS Safari's comfortable per-tab budget and it is what made the
+     scroll stick and tabs reload. Every shot now has a 1024px `-sm` twin;
+     BOTH urls are written to the element and the CSS picks (see the phones
+     block in style.css), so a rotation across the breakpoint costs nothing
+     and there is no JS to re-run. */
+  const smURL = src => src.replace(/\.(jpg|jpeg|png|webp)$/i, '-sm.$1');
+  function setShot(el, src) {
+    if (!src) { el.style.removeProperty('--shot'); el.style.removeProperty('--shot-sm'); return; }
+    el.style.setProperty('--shot', "url('" + src + "')");
+    el.style.setProperty('--shot-sm', "url('" + smURL(src) + "')");
   }
-  function syncVideos() {
-    for (let i = VIDS.length - 1; i >= 0; i--) {
-      const v = VIDS[i];
-      if (!v.isConnected) { if (vidIO) vidIO.unobserve(v); VIDS.splice(i, 1); continue; }
-      const panel = v.closest('.panel');
-      const on = !vidReduce && !document.hidden && vidSeen.get(v) === true && (!panel || panel.classList.contains('on'));
-      if (on && v.paused) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
-      else if (!on && !v.paused) v.pause();
-    }
-  }
-  document.addEventListener('visibilitychange', syncVideos);
 
   // the carousel's panels and progress ticks are built from CASES, so adding a
   // project is one entry in that array and nothing else
@@ -216,9 +195,8 @@
       el.dataset.panel = String(i);
       el.setAttribute('role', 'img');
       el.setAttribute('aria-label', c.title + (c.image ? ' interface' : ' app screen'));
-      if (c.image) el.style.setProperty('--shot', "url('" + c.image + "')");
+      if (c.image) setShot(el, c.image);
       else el.innerHTML = appHTML(c.term);
-      if (c.video) addVideo(el, c);
       shot.appendChild(el);
       const t = document.createElement('div');
       t.className = 'track-track';
@@ -229,6 +207,66 @@
     if (pin) pin.style.setProperty('--n', String(CASES.length));
   })();
   const NP = CASES.length;
+
+  /* ---------- the phone's Projects: a swipe deck ----------
+     (2026-12-08) Built always, shown only below 640px (style.css). Native
+     `scroll-snap-type: x mandatory` on a horizontal strip is the one place
+     snap is both reliable and free — it runs on the compositor, needs no
+     scroll handler, and a flick lands on a card instead of sailing past five
+     of them. Each card is one readable screen: the window chrome the rest of
+     the site speaks in, the shot, the title, the one-line summary, and the
+     headline number. Tapping it opens the same case overlay the desktop
+     carousel opens. */
+  const deckStrip = document.getElementById('deck-strip');
+  const deckDots = document.getElementById('deck-dots');
+  (function buildDeck() {
+    if (!deckStrip || !deckDots) return;
+    CASES.forEach((c, i) => {
+      const card = document.createElement('article');
+      card.className = 'deck-card';
+      card.dataset.i = String(i);
+      card.innerHTML =
+        '<div class="deck-win">' +
+          '<div class="macwin-bar"><span class="dot dot-red"></span><span class="dot dot-yellow"></span>' +
+          '<span class="dot dot-green"></span><span class="macwin-slug">' + c.slug + '</span>' +
+          '<span class="macwin-spacer"></span></div>' +
+          '<div class="deck-shot" role="img" aria-label="' + c.title + ' interface"></div>' +
+        '</div>' +
+        '<h3 class="deck-title"></h3>' +
+        '<p class="deck-sum"></p>' +
+        '<div class="deck-foot"><span class="deck-headline"></span>' +
+        '<span class="deck-cta">View case <i aria-hidden="true">&rarr;</i></span></div>';
+      card.querySelector('.deck-title').textContent = c.title;
+      card.querySelector('.deck-sum').textContent = c.summary;
+      card.querySelector('.deck-headline').textContent = c.headline || '';
+      if (c.image) setShot(card.querySelector('.deck-shot'), c.image);
+      card.addEventListener('click', () => openCase(i));
+      deckStrip.appendChild(card);
+
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'deck-dot' + (i ? '' : ' on');
+      d.setAttribute('aria-label', 'Project ' + (i + 1));
+      d.addEventListener('click', () => {
+        const card = deckStrip.children[i];
+        if (card) deckStrip.scrollTo({ left: card.offsetLeft - (deckStrip.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' });
+      });
+      deckDots.appendChild(d);
+    });
+    // the dots follow the strip. Position only — no layout read per frame
+    let dRaf = 0;
+    deckStrip.addEventListener('scroll', () => {
+      if (dRaf) return;
+      dRaf = requestAnimationFrame(() => {
+        dRaf = 0;
+        const w = deckStrip.scrollWidth - deckStrip.clientWidth;
+        const k = w > 0 ? Math.round((deckStrip.scrollLeft / w) * (NP - 1)) : 0;
+        for (let i = 0; i < deckDots.children.length; i++) {
+          deckDots.children[i].classList.toggle('on', i === k);
+        }
+      });
+    }, { passive: true });
+  })();
 
   const state = {
     hovered: -1,
@@ -432,6 +470,20 @@
   }
 
   const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  /* PHONE IS A DIFFERENT PAGE, NOT A NARROWER ONE (2026-12-08).
+     On a phone (narrow, or short-and-touch — see the matching query in
+     style.css) the Projects carousel is replaced outright by a swipe deck
+     (see buildDeck) — a 335vh scroll-driven pin showing a 2560px desktop
+     dashboard inside a 340px window was unreadable AND the most expensive
+     thing on the page. The pin's machinery (the match cut, the genie
+     minimise, the panel wipes, the indicator) is skipped entirely while
+     PHONE is true, so none of it costs a frame there.
+     The flag is live: rotating across the breakpoint re-runs onScroll rather
+     than reloading, because both DOMs are always present and CSS decides
+     which one is shown. */
+  const PHONE_MQ = window.matchMedia ? window.matchMedia('(max-width:640px),(max-height:560px) and (orientation:landscape) and (pointer:coarse)') : null;
+  let PHONE = !!(PHONE_MQ && PHONE_MQ.matches);
   // the pinned stretch at the end of Projects in which the window minimises (see .projects-pin)
   const MINI_VH = 0.35;   // was 0.6: "a bit long" (round 13). Keep in step with .projects-pin's + 35vh
   const stageEl = document.querySelector('.projects-stage');
@@ -561,7 +613,6 @@
       el.style.clipPath = n < i ? 'inset(0 100% 0 0)' : n > i ? 'inset(0 0 0 100%)' : 'inset(0)';
     });
     activeSlugEl.textContent = CASES[i].slug;
-    syncVideos();
     if (lastActive !== i) {
       lastActive = i;
       activeTitleEl.style.transition = 'none';
@@ -653,12 +704,10 @@
     if (c.image) {
       el.classList.add('shot');
       el.innerHTML = '';
-      el.style.setProperty('--shot', 'url("' + c.image + '")');
-      // only the case page's own window plays; the "next" peek keeps its still
-      if (c.video && el === caseHeroEl) { addVideo(el, c); syncVideos(); }
+      setShot(el, c.image);
     } else {
       el.classList.toggle('shot', false);
-      el.style.removeProperty('--shot');
+      setShot(el, null);
       el.innerHTML = appHTML(c.term);
     }
     if (pill) el.appendChild(pill);
@@ -929,7 +978,7 @@
         '<div class="macwin-slug"></div><div class="macwin-spacer"></div>' +
       '</div>' +
       '<div class="matchcut-body"><div class="matchcut-to"></div></div>';
-    el.querySelector('.matchcut-to').style.setProperty('--shot', 'url("' + CASES[0].image + '")');
+    setShot(el.querySelector('.matchcut-to'), CASES[0].image);
     document.body.appendChild(el);
     return el;
   })();
@@ -1083,7 +1132,10 @@
     // interleaved, this handler was costing 9 forced layouts per scroll frame.
     // NOTHING below may add a getBoundingClientRect/offset*/scrollHeight read.
     const docH = document.documentElement.scrollHeight - vh;
-    const projRect = (projEl && panels.length) ? projEl.getBoundingClientRect() : null;
+    // PHONE: the pin is replaced by the swipe deck, so none of the carousel's
+    // geometry (the match cut, the genie minimise, the panel wipes) is read
+    // or written there at all.
+    const projRect = (projEl && panels.length && !PHONE) ? projEl.getBoundingClientRect() : null;
     const contactRect = contactEl ? contactEl.getBoundingClientRect() : null;
     const stackRect = (kbEl && stackEl && !reduceMotion) ? stackEl.getBoundingClientRect() : null;
     const exitRects = exitEls.map(el => el.getBoundingClientRect());
@@ -1107,7 +1159,7 @@
     // above; the two extra rects are only taken while the handoff is actually
     // running, and the "from" rect only on the frame the band opens.
     const cutSpan = vh * CUT_BAND;
-    const cutT = (matchcut && projRect)
+    const cutT = (matchcut && projRect && !PHONE)
       ? Math.min(1, Math.max(0, (cutSpan - projRect.top) / cutSpan))
       : 0;
     const cutLive = cutT > 0 && cutT < 1;
@@ -1127,7 +1179,7 @@
     // transform it happens to be wearing. Which in turn means there is no
     // longer any such thing as a wrong moment to take it: compute it once, on
     // the first frame it has layout, and drop it on resize.
-    if (matchcut && !expWinDoc && expWinEl.offsetWidth > 2) {
+    if (matchcut && !PHONE && !expWinDoc && expWinEl.offsetWidth > 2) {
       const o = offsetWithin(expWinEl, null);
       // offsetTop of a sticky element includes its CURRENT pin shift; the
       // ghost wants the resting one, at the end of the runway
@@ -1356,7 +1408,7 @@
 
     // ---------- match cut: the Experience window travels into the Projects
     // window. Scroll-scrubbed, so it reverses as cleanly as it plays ---------
-    if (matchcut) {
+    if (matchcut && !PHONE) {
       // A nav jump crosses the whole band in one frame. There is no move to
       // show in that case — only a flash — so the ghost sits it out and the
       // real windows just land where they belong.
@@ -1487,7 +1539,7 @@
   let genieOn = false, lastRaw = -1;
   if (dockApp) {
     const last = CASES[CASES.length - 1];
-    if (last.image) dockApp.style.setProperty('--shot', 'url("' + last.image + '")');
+    if (last.image) setShot(dockApp, last.image);
     // back to the last project, window whole again
     dockApp.addEventListener('click', () => goProject(NP - 1));
   }
@@ -1526,7 +1578,30 @@
   window.addEventListener('scroll', onScrollThrottled, { passive: true });
   // a resize invalidates the FLIP "first" rect: it was measured against the old
   // layout and would otherwise make the ghost start from the wrong place
-  window.addEventListener('resize', () => { expWinDoc = null; onScroll(); }, { passive: true });
+  window.addEventListener('resize', () => { expWinDoc = null; dropSnaps(); onScroll(); }, { passive: true });
+  /* Crossing the phone breakpoint (a rotation, or a desktop window being
+     dragged narrow) swaps which Projects exists. Both DOMs are always there
+     and CSS decides, so there is nothing to rebuild — but the carousel leaves
+     inline styles behind on its way out, and onScroll stops writing them the
+     moment PHONE flips, so they are cleared here. */
+  if (PHONE_MQ) {
+    const onBreak = () => {
+      PHONE = PHONE_MQ.matches;
+      dropSnaps();
+      expWinDoc = null;
+      if (PHONE) {
+        if (matchcut) { matchcut.classList.remove('live'); matchcut.style.opacity = '0'; }
+        expWinEl.classList.remove('handoff');
+        expWinEl.style.opacity = '';
+        expCurtains.forEach(el => el.classList.remove('handoff'));
+        if (macwin) macwin.style.transform = '';
+        genie(-1, null, 1, 1, window.innerWidth, window.innerHeight);
+      }
+      onScroll();
+    };
+    if (PHONE_MQ.addEventListener) PHONE_MQ.addEventListener('change', onBreak);
+    else if (PHONE_MQ.addListener) PHONE_MQ.addListener(onBreak);
+  }
   // ...and so does anything that changes the window's own box. Hovering an
   // .exp-term swaps the text inside .exp-meta-box, which can change its height:
   // the cache is a LAYOUT measurement now, so it has to be dropped whenever the
@@ -1535,19 +1610,51 @@
     new ResizeObserver(() => { expWinDoc = null; }).observe(expWinEl);
   }
 
-  // ---------- hero -> Experience settle ----------
-  // CSS carries `scroll-snap-type: y proximity` with `scroll-snap-stop: always`
-  // on #experience, but neither is reliable for this particular boundary:
-  // scroll-snap-stop only governs a snap ANIMATION, and a continuous trackpad
-  // scroll is not one, so a single long two-finger drag runs clean past
-  // Experience and lands in the Projects pin with the section never having
-  // been read. This settles the boundary explicitly once scrolling has
-  // actually stopped, which is also the only moment it can't feel like a fight.
-  //
-  // It is deliberately two-way and asymmetric: past 45% of a viewport you are
-  // committed to Experience, below 10% you are committed back to the hero, and
-  // the dead band between them is left alone so a deliberate small adjustment
-  // near the boundary is never yanked anywhere.
+  /* ---------- where a flick lands ----------
+     (2026-12-08) The page used to be 8.25 viewports of mostly scroll-driven
+     runway, and one hard trackpad flick delivers 1500-3000px — more than a
+     whole section — so a single gesture could carry you from Experience past
+     all five projects into Stack with nothing actually seen on the way. Two
+     changes answer it: the runways are shorter now (style.css: 40vh per
+     project instead of 58, a 60vh contact dissolve instead of 100, a 70vh
+     Experience dwell instead of 100 — ~6.6 screens instead of 8.25), and the
+     hero -> Experience settle below is now GENERAL. On scroll-idle the page
+     glides to the nearest landing — a section's start, or the middle of a
+     project's band inside the carousel — but only if it is already within
+     half a viewport of one, so a deliberate stop out in open country is never
+     yanked anywhere.
+
+     This is still native scroll from end to end. It moves the page exactly
+     once, after the gesture is over, and never owns a frame of it — see the
+     note in smoothTo() for why a JS scroll library is not the answer here.
+
+     The hero <-> Experience boundary keeps its own tuned asymmetric rule
+     below 1.5 viewports; CSS scroll-snap holds neither (snap-stop only
+     governs a snap ANIMATION, and a continuous trackpad drag is not one). */
+  let snapCache = null;
+  const dropSnaps = () => { snapCache = null; };
+  function snapTargets() {
+    if (snapCache) return snapCache;
+    const vh = window.innerHeight || 1;
+    const sy = window.scrollY || 0;
+    const t = [];
+    if (projEl && panels.length) {
+      const top = projEl.getBoundingClientRect().top + sy;
+      if (PHONE) {
+        t.push(top);                       // the swipe deck is one plain screen
+      } else {
+        // the carousel: project k owns p in [k/NP, (k+1)/NP), so the middle of
+        // that band is where its window is landed and still
+        const span = projEl.offsetHeight - vh - vh * MINI_VH;
+        if (span > 0) for (let k = 0; k < NP; k++) t.push(top + span * (k + 0.5) / NP);
+      }
+    }
+    if (stackEl) t.push(stackEl.getBoundingClientRect().top + sy);
+    t.push(document.documentElement.scrollHeight - vh);
+    snapCache = t.filter(v => v > 0).sort((a, b) => a - b);
+    return snapCache;
+  }
+
   let settleTimer = null;
   let settling = false;
   let lastSettleY = window.scrollY || 0;
@@ -1590,14 +1697,32 @@
        through the whole ink transition, while everything else was booting.
        That was the reload glitch. A gesture that did not move asks nothing. */
     if (Math.abs(y - lastSettleY) < 2) return;
-    const down = y > lastSettleY;
     let target = -1;
-    // the `lastSettleY` guards are what keep this from becoming a trap: the
-    // gesture has to have STARTED on the far side of the boundary. Without
-    // them, settling to Experience and then scrolling on would be read as
-    // "downward, still inside the band" and pull you straight back up.
-    if (down && lastSettleY < vh * 0.9 && y > vh * 0.45 && y < vh * 1.45) target = vh;
-    else if (!down && lastSettleY > vh * 0.1 && y > vh * 0.10 && y < vh * 0.80) target = 0;
+    if (y < vh * 1.5) {
+      // the hero <-> Experience boundary, with its own tuned bands: past 45%
+      // of a viewport you are committed to Experience, below 10% committed
+      // back to the hero, and the dead band between is left alone. The
+      // `lastSettleY` guards are what keep it from becoming a trap — the
+      // gesture has to have STARTED on the far side, or scrolling on from
+      // Experience reads as "downward, still inside the band" and pulls you
+      // straight back up.
+      const down = y > lastSettleY;
+      if (down && lastSettleY < vh * 0.9 && y > vh * 0.45 && y < vh * 1.45) target = vh;
+      else if (!down && lastSettleY > vh * 0.1 && y > vh * 0.10 && y < vh * 0.80) target = 0;
+    } else if (Math.abs(y - lastSettleY) > vh * 0.08) {
+      /* ...and only for a gesture that was actually one. Without this floor a
+         60px nudge away from a landing gets pulled straight back, which is the
+         "it feels stuck" complaint in a different costume. Under 8% of a
+         screen the page stays exactly where it was put. */
+      // everywhere else: the nearest landing, if one is close enough
+      const ts = snapTargets();
+      let best = -1, bd = Infinity;
+      for (let i = 0; i < ts.length; i++) {
+        const d = Math.abs(ts[i] - y);
+        if (d < bd) { bd = d; best = ts[i]; }
+      }
+      if (best >= 0 && bd > vh * 0.02 && bd < vh * 0.5) target = best;
+    }
     if (target < 0 || Math.abs(y - target) < 2) return;
     settling = true;
     smoothTo(target);

@@ -347,6 +347,11 @@ html[data-vt="case"]::view-transition-new(root){animation:caseFade .42s ease bot
   opacity:0;transform:translateY(10px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
 body.hero-in .hero-tag{opacity:1;transform:none}
 .hero-tag-arrow{color:rgb(var(--ink) / .48);flex-shrink:0}
+/* 2026-12-08: do NOT shorten this. The first viewport of the runway IS the
+   ink reveal (hero -> Experience); the spacer is the dwell that follows it,
+   and #experience is sticky over the pair. Cut to 70vh, the section began
+   un-pinning at y=0.7vh — while the ink was still opening it. The scroll
+   budget was taken out of Projects and Contact instead. */
 .hero-spacer{height:100vh;min-height:660px}
 /* NOTHING SCROLLS UP INTO THE HERO (round 7). Experience is already in place
    from the first frame, pinned at the top of a runway, invisible. The first
@@ -461,7 +466,7 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    script pulled it toward the dock, and the two fought every frame: that was
    the lag, and the reason it stretched so far. */
 /* 58vh of scroll per project (was 80: "a bit slow", round 15) */
-.projects-pin{position:relative;height:calc(100vh + var(--n,3) * 58vh + 35vh);margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
+.projects-pin{position:relative;height:calc(100vh + var(--n,3) * var(--step,40vh) + 35vh);margin:0;padding:0 56px;scroll-snap-align:start;scroll-snap-stop:always}
 .projects-sticky{position:sticky;top:0;height:100vh;display:flex;align-items:center;justify-content:center}
 .projects-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-width:0;
   perspective:1400px}
@@ -548,8 +553,6 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 .panel.shot,#case-hero.shot{background-image:var(--shot);background-color:rgb(var(--surface));
   background-size:cover;background-position:50% 0;background-repeat:no-repeat}
 #case-hero.shot{border:1px solid rgb(var(--ink) / .09)}
-/* a recorded loop over the still (see addVideo in script.js) */
-.shot-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block;pointer-events:none;background:transparent}
 /* ---------- app screens: fallback for a project with no image ----------
    Every project now has a designed mockup image (uploads/proj-*.jpg, built
    from ../uploads/mockups/*.html). These rules only apply if a CASES entry
@@ -570,6 +573,56 @@ body.hero-in .hero-tag{opacity:1;transform:none}
      instead of regular, near-full ink, and a soft halo in the page colour that
      lifts it off the painting without a box or an outline */
   font-weight:500;text-shadow:0 0 18px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .6);will-change:clip-path,opacity}
+
+/* ---------- the phone's Projects: a swipe deck ----------
+   (2026-12-08) Not a narrower carousel — a different object. The pinned
+   version put a 2560x1440 desktop dashboard inside a ~340px window and spent
+   335vh of scroll-jack getting through five of them; neither the screenshot
+   nor the title was readable, and a flick ate three projects. This is one
+   plain screen: a native `scroll-snap-type: x mandatory` strip of cards, each
+   one the site's own window chrome over a readable shot, with the title,
+   the one-line summary and the headline number under it. Snap on a horizontal
+   strip runs on the compositor and needs no scroll handler at all.
+   Hidden above 640px; the carousel is hidden below it. */
+.proj-deck{display:none}
+.deck-strip{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;
+  scroll-snap-type:x mandatory;scroll-behavior:smooth;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
+  scrollbar-width:none;padding:2px 24px 4px;margin:0 -24px}
+.deck-strip::-webkit-scrollbar{display:none}
+.deck-card{flex:0 0 min(84vw,420px);scroll-snap-align:center;scroll-snap-stop:always;
+  cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
+.deck-win{border-radius:11px;overflow:hidden;border:1px solid rgb(var(--ink) / .12);
+  background:rgb(var(--surface));
+  box-shadow:0 1px 2px rgb(var(--shade) / .12),0 12px 26px -12px rgb(var(--shade) / .4),
+             0 34px 60px -30px rgb(var(--shade) / .45);
+  transition:transform .35s cubic-bezier(.16,1,.3,1)}
+.deck-card:active .deck-win{transform:scale(.985)}
+.deck-win .macwin-bar{height:30px;padding:0 11px;gap:6px}
+.deck-win .dot{width:9px;height:9px;cursor:default}
+.deck-win .macwin-slug{font-size:10.5px}
+.deck-win .macwin-spacer{width:33px}
+.deck-shot{aspect-ratio:16/9;background-image:var(--shot);background-color:rgb(var(--surface));
+  background-size:cover;background-position:50% 0;background-repeat:no-repeat}
+.deck-title{margin:16px 0 0;font-size:19px;font-weight:600;letter-spacing:-.025em;
+  line-height:1.26;color:rgb(var(--ink) / .95);
+  text-shadow:0 0 16px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .7)}
+.deck-sum{margin:9px 0 0;font-size:15px;line-height:1.52;color:rgb(var(--ink) / .66);
+  text-shadow:0 0 14px rgb(var(--paper) / .8),0 0 4px rgb(var(--paper) / .6)}
+.deck-foot{margin-top:14px;display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.deck-headline{font-size:13px;font-weight:500;letter-spacing:-.005em;color:rgb(var(--ink) / .5);
+  text-shadow:0 0 12px rgb(var(--paper) / .8)}
+.deck-cta{flex:none;font-size:13.5px;font-weight:500;color:rgb(var(--ink) / .85);
+  text-shadow:0 0 12px rgb(var(--paper) / .85)}
+.deck-cta i{font-style:normal;display:inline-block;margin-left:3px}
+.deck-dots{display:flex;justify-content:center;gap:7px;margin-top:26px}
+.deck-dot{width:26px;height:22px;padding:0;border:0;background:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;position:relative}
+.deck-dot::after{content:'';position:absolute;inset:50% 0 auto;height:2px;border-radius:2px;
+  background:rgb(var(--ink) / .18);transition:background .3s cubic-bezier(.16,1,.3,1)}
+.deck-dot.on::after{background:rgb(var(--ink) / .62)}
+.deck-hint{margin-top:14px;text-align:center;font-size:12px;letter-spacing:.01em;
+  color:rgb(var(--ink) / .36);text-shadow:0 0 12px rgb(var(--paper) / .8)}
 
 /* ---------- match cut: Experience window -> Projects window ----------
    Both sections show the same object — a mac window with three dots. Until now
@@ -831,11 +884,11 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 #experience,#projects,#stack{position:relative;z-index:1}
 
 /* ---------- contact ---------- */
-/* 250vh of runway, pulled up 100vh so it starts while Stack still fills the
+/* 160vh of runway, pulled up 100vh so it starts while Stack still fills the
    screen: the scene pins immediately and holds for the remaining 150vh.
    z-index 2 puts it above the sheet's other sections so it dissolves over
    them; pointer-events are handed back in JS once it is actually legible */
-.contact-runway{position:relative;z-index:2;height:200vh;margin-top:-100vh;pointer-events:none}
+.contact-runway{position:relative;z-index:2;height:160vh;margin-top:-100vh;pointer-events:none}
 .contact-scene{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;margin:0;padding:0;overflow:hidden;color:#f4f2ee}
 .contact-scene.live{pointer-events:auto}
 /* promoted only while the dissolve is actually scrubbing (see .warm below):
@@ -912,45 +965,127 @@ html.at-end{background:#393c38}
 .footer-row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:16px 56px 22px;gap:24px;--p:0;opacity:var(--p);transition:opacity .12s linear}
 .footer-note{font-size:12.5px;color:rgba(244,242,238,.68)}
 
+/* ---------- phone-sized artwork ----------
+   (2026-12-08) The page was decoding ~33 MP / ~130 MB of bitmap on a 375px
+   phone: project shots at 2560x1440 and paintings at 1800px, for a screen
+   750 device pixels wide. That is past iOS Safari's comfortable per-tab
+   budget, and it is what made the scroll stick and tabs reload mid-page.
+   Every shot now has a 1024px `-sm` twin and every plate a 1200px one, and
+   the choice is made HERE rather than in JS so a rotation across the
+   breakpoint costs nothing. ~33 MP -> ~7 MP.
+   `--shot-sm` is written alongside `--shot` by setShot() in script.js. */
+@media (max-width:820px){
+  .case-next-shot.shot,.dock-app-shot,.panel.shot,#case-hero.shot,
+  .matchcut-to,.deck-shot{background-image:var(--shot-sm,var(--shot))}
+  .art-plate[data-art-for="experience"]{--img:url('uploads/monet-the-magpie-graded-sm.jpg')}
+  .art-plate[data-art-for="projects"]{--img:url('uploads/monet-snow-argenteuil-graded-sm.jpg')}
+  .art-plate[data-art-for="stack"]{--img:url('uploads/turner-norham-graded-sm.jpg')}
+  .contact-art::before{background-image:var(--sunrise,url('uploads/impression-sunrise-graded-sm.jpg'))}
+  :root[data-theme="dark"] .art-plate[data-art-for="experience"]{--img:url('uploads/monet-the-magpie-graded-dark-sm.jpg')}
+  :root[data-theme="dark"] .art-plate[data-art-for="projects"]{--img:url('uploads/monet-snow-argenteuil-graded-dark-sm.jpg')}
+  :root[data-theme="dark"] .art-plate[data-art-for="stack"]{--img:url('uploads/turner-norham-graded-dark-sm.jpg')}
+  :root[data-theme="dark"] .contact-art{--sunrise:url('uploads/impression-sunrise-graded-dark-sm.jpg')}
+  /* the case overlay's own backdrop, loaded the moment a case opens */
+  .case-stage-art{background-image:url('uploads/monet-snow-argenteuil-graded-sm.jpg')}
+  html[data-theme="dark"] .case-stage-art{background-image:url('uploads/monet-snow-argenteuil-graded-dark-sm.jpg')}
+}
+
 /* ---------- phones ----------
-   Every rule here is about one fact: below ~640px nothing can sit BESIDE
-   anything else, so whatever floated in a corner (the nav words, the cord, the
-   section labels, the painting placards) has to get out of the content's way
-   rather than overlap it. */
-@media (max-width:640px){
-  #nav-inner,.section-stage,.projects-pin{padding-left:24px;padding-right:24px}
-  /* four words in 375px: tighter, and they own the right; the cord moves to the
-     very left edge so it never hangs through a word */
-  #nav-inner{height:60px;padding-left:20px;padding-right:20px}
-  /* five words (the résumé joined them) must clear the cord on the left */
-  #nav .nav-links{gap:12px;font-size:13px}
-  .dl-arrow{margin-left:.18em}
+   Rewritten 2026-12-08. The old block was a handful of padding overrides on a
+   desktop page. Two facts drive this one:
+   1. Below ~640px nothing can sit BESIDE anything else, so whatever floated in
+      a corner (the nav words, the cord, the section labels, the placards) has
+      to get out of the content's way rather than overlap it.
+   2. A phone is not a short laptop. Projects becomes a swipe deck rather than
+      a 335vh scroll-driven pin (see .proj-deck), and every section is sized in
+      `svh` — the SMALL viewport unit, which does not change when the address
+      bar collapses, so the page stops relaying out mid-scroll. */
+/* The breakpoint is not width alone: a phone in LANDSCAPE is 812x375, which
+   is wider than 640 and so was falling through to the desktop carousel —
+   8.5 screens of scroll-jack around a 160px-tall window. A short viewport on
+   a coarse pointer is a phone whichever way up it is held. Keep this query in
+   step with PHONE_MQ in script.js; they must agree exactly. */
+@media (max-width:640px),(max-height:560px) and (orientation:landscape) and (pointer:coarse){
+  /* --- nav: five words, each a real tap target --- */
+  /* At 13px with a 12px gap these were 301px of a 375px screen and adjacent
+     tap targets. Wrapping to two right-aligned rows at 15px is both readable
+     and deliberate-looking, and it survives a 320px screen. */
+  #nav-inner{height:auto;min-height:62px;padding:12px 20px 0;align-items:flex-start}
+  #nav .nav-links{flex-wrap:wrap;justify-content:flex-end;gap:9px 20px;font-size:15px;
+    color:rgb(var(--ink) / .58)}
+  #nav .nav-links a{padding:6px 0}
+  #nav .nav-links a::after{display:none}
+  .dl-arrow{margin-left:.2em}
   #cord{left:-46px}
-  /* the section label is part of the flow instead of floating over the copy */
-  .rail-col-only{position:relative;top:auto;left:auto;width:100%;margin-bottom:34px}
-  .section-stage{flex-direction:column;align-items:stretch;justify-content:center;padding-top:88px;padding-bottom:72px}
+
+  /* --- shared section frame --- */
+  .section-stage,.projects-pin{padding-left:24px;padding-right:24px}
+  .section-stage{min-height:100vh;min-height:100svh;flex-direction:column;align-items:stretch;
+    justify-content:center;padding-top:96px;padding-bottom:76px}
+  /* the section label joins the flow instead of floating over the copy */
+  .rail-col-only{position:relative;top:auto;left:auto;width:100%;margin-bottom:30px}
+  .label-rail{font-size:12.5px;letter-spacing:.01em}
+
+  /* --- hero --- */
+  .hero-inner{padding:0 20px}
+  .hero-spacer{height:100svh;min-height:520px}
+
+  /* --- experience --- */
   #experience{justify-content:flex-start}
-  .exp-copy{font-size:21px;line-height:1.5}
-  .exp-block{gap:28px}
-  .exp-meta-box{padding:20px 22px 22px}
-  .exp-meta-text{font-size:15px;line-height:1.62}
-  .exp-meta-note{font-size:16px;padding-top:16px}
-  .projects-sticky{flex-direction:column;justify-content:center}
-  .projects-sticky .rail-col-only{position:absolute;top:88px;left:24px;width:auto;margin:0}
-  .active-title{font-size:19px}
-  .tech-keyboard-el{width:100%;height:min(42vh,340px)}
-  .stack-caption{margin-top:26px}
-  /* placards would sit on the copy at this width; the contact one stays, it
-     has the whole sky to itself */
+  .exp-copy{font-size:20px;line-height:1.52;letter-spacing:-.022em;color:rgb(var(--ink) / .55)}
+  .exp-block{gap:26px}
+  .exp-meta-box{padding:18px 20px 20px}
+  .exp-meta-text{font-size:14.5px;line-height:1.6}
+  .exp-meta-note{font-size:15px;padding-top:14px}
+
+  /* --- projects: the carousel is replaced outright by the swipe deck --- */
+  .projects-pin{height:auto;min-height:100vh;min-height:100svh;display:flex;
+    align-items:center;scroll-snap-align:none;scroll-snap-stop:normal;
+    padding-top:96px;padding-bottom:76px}
+  .projects-sticky,#dock,.matchcut{display:none!important}
+  .proj-deck{display:block;width:100%}
+  .deck-rail{margin-bottom:26px}
+
+  /* --- stack: the board has to fit above the fold, caption included --- */
+  .stack-wrap{gap:0}
+  .tech-keyboard-el{width:100%;height:min(46vh,380px);height:min(46svh,380px)}
+  /* the desktop mask eats 48px top and 72px each side — far too much of a
+     375px board, and it was clipping the outer keycaps */
+  .tech-keyboard-el canvas{
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22px,#000 calc(100% - 20px),transparent 100%),
+      linear-gradient(to right,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%);
+    mask-image:linear-gradient(to bottom,transparent 0,#000 22px,#000 calc(100% - 20px),transparent 100%),
+      linear-gradient(to right,transparent 0,#000 20px,#000 calc(100% - 20px),transparent 100%)}
+  .stack-caption{margin-top:20px;min-height:62px}
+  .key-label{font-size:19px}
+  .key-note{font-size:13px;line-height:1.5;text-wrap:pretty}
+
+  /* --- placards: they would sit on the copy at this width. The contact one
+         stays: it has the whole sky to itself --- */
   .placard:not(.placard-contact){display:none}
-  .placard-contact{right:24px;top:72px}
-  /* portrait crops the sunrise down to its left third, which is just boats:
-     move the window over so the sun and its reflection stay in frame */
+  .placard-contact{right:22px;top:76px}
+
+  /* --- contact --- */
+  /* portrait crops the sunrise to its left third, which is just boats: move
+     the window over so the sun and its reflection stay in frame */
   .contact-art::before,.contact-soft{background-position:56% 42%}
-  .contact-floor{flex-direction:column;align-items:flex-start;padding:0 24px 40px;gap:28px}
-  .contact-links{align-items:flex-start}
+  .contact-scene{height:100vh;height:100svh}
+  .contact-floor{flex-direction:column;align-items:flex-start;padding:0 24px 34px;gap:26px}
+  .contact-title{font-size:44px}
+  .contact-links{align-items:flex-start;gap:18px}
   .contact-link{align-items:flex-start;text-align:left}
-  .footer-row{padding:14px 24px 20px}
+  .contact-link-name{font-size:19px}
+  .contact-link-note{font-size:12.5px}
+  .footer-row{padding:12px 24px 18px}
+}
+
+/* a phone in landscape is ~380px tall: a 100svh section with 96px of padding
+   has nothing left for content, so the sections grow with their content there
+   instead of being pinned to the viewport */
+@media (max-height:560px) and (orientation:landscape) and (pointer:coarse){
+  .section-stage,.projects-pin{min-height:0;padding-top:76px;padding-bottom:56px}
+  .tech-keyboard-el{height:min(74svh,300px)}
+  .deck-card{flex-basis:min(52vw,380px)}
 }
 
 /* the cord belongs to the page, not to a case: it would hang over the case's top bar */

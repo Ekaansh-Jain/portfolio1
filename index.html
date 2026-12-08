@@ -178,6 +178,16 @@
         </div>
       </div>
     </div>
+    <!-- PHONE ONLY: the carousel becomes a swipe deck (built by buildDeck in
+         script.js). A 335vh scroll-driven pin showing a 2560px desktop
+         dashboard inside a 340px window was neither readable nor affordable
+         on a phone; this is one plain screen with a native snap strip. -->
+    <div class="proj-deck" id="proj-deck">
+      <div class="rail-col-only deck-rail"><div class="label-rail">Projects</div></div>
+      <div class="deck-strip" id="deck-strip"></div>
+      <div class="deck-dots" id="deck-dots" aria-hidden="true"></div>
+      <div class="deck-hint">Swipe &middot; tap a window for the case</div>
+    </div>
   </div>
 
   <!-- STACK -->

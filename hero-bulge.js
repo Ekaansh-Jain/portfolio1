@@ -320,6 +320,10 @@
     if (introRunning) return true;
     if (shivering()) return true;
     if (scrolling) return false;
+    // ...and with no mouse there is nothing for the idle loop to follow: on a
+    // touch device the dome never moves, so every one of those frames draws
+    // the identical image. The intro and the shiver above still run.
+    if (COARSE) return false;
     return (window.scrollY || 0) < (window.innerHeight || 1) * 0.15;
   }
 

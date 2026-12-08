@@ -513,8 +513,21 @@
       }
       const THREE = await import(THREE_URL);
 
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      renderer.setPixelRatio(Math.min(devicePixelRatio * 1.5, 3));
+      /* A PHONE IS NOT A SMALL LAPTOP (2026-12-08). This board was the single
+         most expensive object on the page on mobile: dpr*1.5 capped at 3 means
+         a 3x framebuffer on a dpr-3 phone, plus MSAA and a 2048x2048 PCF
+         shadow map — and the camera orbits as the section passes, so all of it
+         is redrawn on every scroll frame of Stack. The geometry, the materials
+         and the look are untouched; only the sampling is. A dpr-3 phone still
+         renders at 2x, which is past the point the caps' edges resolve, and
+         MSAA buys nothing there (the device pixels are already finer than the
+         samples). Desktop keeps exactly what it had. */
+      const SMALL = Math.min(innerWidth, innerHeight) < 700;
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !SMALL, alpha: true, preserveDrawingBuffer: true,
+        powerPreference: SMALL ? 'low-power' : 'default'
+      });
+      renderer.setPixelRatio(SMALL ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio * 1.5, 3));
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       // Neutral, not ACES: ACES pulls saturated colours toward grey, which is
@@ -578,7 +591,9 @@
       const key = new THREE.DirectionalLight(0xfffaf2, 1.3);
       key.position.set(0.4, 10, 2.4);
       key.castShadow = true;
-      key.shadow.mapSize.set(2048, 2048);
+      // 2048 on a phone is a quarter of the frame budget for a shadow nobody
+      // can see the edge of at that size
+      key.shadow.mapSize.set(SMALL ? 1024 : 2048, SMALL ? 1024 : 2048);
       key.shadow.camera.left = -6; key.shadow.camera.right = 6;
       key.shadow.camera.top = 6; key.shadow.camera.bottom = -6;
       key.shadow.radius = 8;
