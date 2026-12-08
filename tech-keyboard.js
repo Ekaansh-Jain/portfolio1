@@ -778,16 +778,17 @@
         return m;
       };
       const blob = new THREE.Group();
+      const shadowScale = SMALL ? 0.5 : 1;
       // ambient halo: wide and faint, reaching well past every side
-      const halo = shadowMesh(softRect(32, 104, 1), caseW * 1.75, caseD * 2.7, 0.34, 0.0006);
+      const halo = shadowMesh(softRect(32, 104, 1), caseW * (SMALL ? 1.5 : 1.75), caseD * (SMALL ? 1.8 : 2.7), 0.34 * shadowScale, 0.0006);
       // the old contact patch, a touch fuller
-      const body = shadowMesh(softRect(24, 76, 1), caseW * 1.3, caseD * 1.9, 0.36, 0.0008);
+      const body = shadowMesh(softRect(24, 76, 1), caseW * (SMALL ? 1.2 : 1.3), caseD * (SMALL ? 1.45 : 1.9), 0.36 * shadowScale, 0.0008);
       // contact line: hugs the footprint, dark, barely blurred
-      const edge = shadowMesh(softRect(10, 30, 1), caseW * 1.08, caseD * 1.16, 0.42, 0.001);
+      const edge = shadowMesh(softRect(10, 30, 1), caseW * 1.08, caseD * 1.16, 0.42 * shadowScale, 0.001);
       blob.add(halo, body, edge);
-      blob.userData.parts = [[halo, 0.34], [body, 0.36], [edge, 0.42]];
+      blob.userData.parts = [[halo, 0.34 * shadowScale], [body, 0.36 * shadowScale], [edge, 0.42 * shadowScale]];
       scene.add(blob);
-      const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.22 }));
+      const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: SMALL ? 0 : 0.22 }));
       shadowPlane.rotation.x = -Math.PI / 2;
       shadowPlane.position.y = -0.002;
       shadowPlane.receiveShadow = true;
@@ -933,7 +934,7 @@
         /* the board is always seated now, so the shadows stay at full
            strength; they only soften a touch while it is turned away */
         for (const [m, o] of blob.userData.parts) m.material.opacity = o * (1 - 0.25 * up);
-        shadowPlane.material.opacity = 0.22 * (1 - 0.25 * up);
+        shadowPlane.material.opacity = (SMALL ? 0 : 0.22) * (1 - 0.25 * up);
       }
       this.setOrbit = p => {
         const next = Math.max(-1, Math.min(1, (p - 0.5) * 2));

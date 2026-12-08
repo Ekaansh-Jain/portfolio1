@@ -938,8 +938,8 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 /* past the end of the page (the rubber-band overscroll) the canvas showed
    the white paper under a dark scene. While Contact holds the screen the
    root takes the colour of the painting's foot instead. */
-html.at-end{background:#393c38}
-:root[data-theme="dark"].at-end{background:#161613}
+html.at-end,html.at-end body{background:#393c38}
+:root[data-theme="dark"].at-end,:root[data-theme="dark"].at-end body{background:#161613}
 .contact-floor{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:32px;padding:0 56px 64px;flex-wrap:wrap}
 /* --pb is --p quantised (see script.js) and drives the blur ALONE. The blur
    stays because a display line this size genuinely reads as coming into focus,
