@@ -214,8 +214,8 @@
      snap is both reliable and free — it runs on the compositor, needs no
      scroll handler, and a flick lands on a card instead of sailing past five
      of them. Each card is one readable screen: the window chrome the rest of
-     the site speaks in, the shot, the title, the one-line summary, and the
-     headline number. Tapping it opens the same case overlay the desktop
+     the site speaks in, the shot, the title and the one-line summary. Tapping
+     it opens the same case overlay the desktop
      carousel opens. */
   const deckStrip = document.getElementById('deck-strip');
   const deckDots = document.getElementById('deck-dots');
@@ -234,11 +234,9 @@
         '</div>' +
         '<h3 class="deck-title"></h3>' +
         '<p class="deck-sum"></p>' +
-        '<div class="deck-foot"><span class="deck-headline"></span>' +
-        '<span class="deck-cta">View case <i aria-hidden="true">&rarr;</i></span></div>';
+        '<div class="deck-foot"><span class="deck-cta">View case <i aria-hidden="true">&rarr;</i></span></div>';
       card.querySelector('.deck-title').textContent = c.title;
       card.querySelector('.deck-sum').textContent = c.summary;
-      card.querySelector('.deck-headline').textContent = c.headline || '';
       if (c.image) setShot(card.querySelector('.deck-shot'), c.image);
       card.addEventListener('click', () => openCase(i));
       deckStrip.appendChild(card);
@@ -1320,8 +1318,10 @@
       // sits up to 12px above the ghost and you see both. Shortening CUT_BAND
       // to clear the resting position (see script.js) moved the band INTO that
       // range, so Experience now waits until the handover is done.
-      const at = parseFloat(el.dataset.exitAt || '0.38');
-      const t = Math.min(1, Math.max(0, (vh * at - centre) / (vh * 0.45)));
+      const stackExit = PHONE && el.id === 'stack';
+      const at = stackExit ? 0.1 : parseFloat(el.dataset.exitAt || '0.38');
+      const span = stackExit ? 0.7 : 0.45;
+      const t = Math.min(1, Math.max(0, (vh * at - centre) / (vh * span)));
       const e = t * t * (3 - 2 * t);
       el.style.setProperty('--exit', e.toFixed(3));
       // --eb is gone with the blur it drove (see .sec-exit.exiting in the CSS).
@@ -1351,11 +1351,11 @@
         // (from y itself: `rising` saturates at 0.9vh and would park it at .9)
         window.__brush.set(Math.min(1, y / vh));
         const t = rising > 0.001 ? falling : 0;
-        return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / 0.3);
+        return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / (PHONE ? 0.72 : 0.3));
       }
       const t = Math.min(rising, falling);
       // smoothstep, so it eases at both ends instead of arriving linearly
-      return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / 0.3);
+      return (t * t * (3 - 2 * t)) * Math.max(0, 1 - contactRaw / (PHONE ? 0.72 : 0.3));
     });
     // Neighbouring sections overlap, so without this two paintings sit on the
     // page at 55% each and the composite reads as mud. Normalising keeps the
@@ -1486,12 +1486,12 @@
       // travelled instead, over exactly the span it holds the scene pinned
       const raw = contactRaw;
       const map = (v, a, b) => Math.min(1, Math.max(0, (v - a) / (b - a)));
-      const pArt = map(raw, 0, 0.4);
+      const pArt = map(raw, 0, PHONE ? 0.72 : 0.4);
       contactArt.style.setProperty('--p', pArt);
       // --f drives the cross-fade between the two constant-filter layers, so it
       // is smooth: focus still resolves a little ahead of the fade, and the
       // image is fully resolved by the time it reaches full opacity.
-      contactArt.style.setProperty('--f', map(raw, 0.03, 0.45).toFixed(3));
+      contactArt.style.setProperty('--f', map(raw, 0.03, PHONE ? 0.76 : 0.45).toFixed(3));
       // --ps is the one value here that still has to be rationed. The scale
       // lives on .contact-art, which is the PARENT of a 24px-blurred layer, and
       // scaling a composited subtree can force it to re-rasterise at the new
@@ -1618,11 +1618,9 @@
      changes answer it: the runways are shorter now (style.css: 40vh per
      project instead of 58, a 60vh contact dissolve instead of 100, a 70vh
      Experience dwell instead of 100 — ~6.6 screens instead of 8.25), and the
-     hero -> Experience settle below is now GENERAL. On scroll-idle the page
-     glides to the nearest landing — a section's start, or the middle of a
-     project's band inside the carousel — but only if it is already within
-     half a viewport of one, so a deliberate stop out in open country is never
-     yanked anywhere.
+     hero -> Experience settle below is now GENERAL on desktop. On mobile,
+     only that boundary settles: snapping every section landing pulled the
+     page back under a finger after short scrolls.
 
      This is still native scroll from end to end. It moves the page exactly
      once, after the gesture is over, and never owns a frame of it — see the
@@ -1640,14 +1638,10 @@
     const t = [];
     if (projEl && panels.length) {
       const top = projEl.getBoundingClientRect().top + sy;
-      if (PHONE) {
-        t.push(top);                       // the swipe deck is one plain screen
-      } else {
-        // the carousel: project k owns p in [k/NP, (k+1)/NP), so the middle of
-        // that band is where its window is landed and still
-        const span = projEl.offsetHeight - vh - vh * MINI_VH;
-        if (span > 0) for (let k = 0; k < NP; k++) t.push(top + span * (k + 0.5) / NP);
-      }
+      // project k owns p in [k/NP, (k+1)/NP), so the middle of that band is
+      // where its window is landed and still
+      const span = projEl.offsetHeight - vh - vh * MINI_VH;
+      if (span > 0) for (let k = 0; k < NP; k++) t.push(top + span * (k + 0.5) / NP);
     }
     if (stackEl) t.push(stackEl.getBoundingClientRect().top + sy);
     t.push(document.documentElement.scrollHeight - vh);
@@ -1698,7 +1692,21 @@
        That was the reload glitch. A gesture that did not move asks nothing. */
     if (Math.abs(y - lastSettleY) < 2) return;
     let target = -1;
-    if (y < vh * 1.5) {
+    if (PHONE) {
+      const down = y > lastSettleY;
+      const expRunway = expEl && expEl.parentElement.classList.contains('exp-runway')
+        ? expEl.parentElement : null;
+      const expLanding = expRunway
+        ? expRunway.getBoundingClientRect().top + y + expRunway.offsetHeight - expEl.offsetHeight
+        : vh;
+      // Keep the Experience landing through the end of its sticky runway, so
+      // a phone flick cannot skip it. Once landed, later gestures scroll on.
+      if (down && lastSettleY < vh * 0.9 && y > vh * 0.45 && y < expLanding + vh * 0.85) {
+        target = expLanding;
+      } else if (!down && lastSettleY > vh * 0.1 && y > vh * 0.1 && y < vh * 0.45) {
+        target = 0;
+      }
+    } else if (y < vh * 1.5) {
       // the hero <-> Experience boundary, with its own tuned bands: past 45%
       // of a viewport you are committed to Experience, below 10% committed
       // back to the hero, and the dead band between is left alone. The

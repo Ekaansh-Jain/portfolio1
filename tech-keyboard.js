@@ -938,7 +938,9 @@
       this.setOrbit = p => {
         const next = Math.max(-1, Math.min(1, (p - 0.5) * 2));
         const ni = REDUCE ? 0 : 1 - smooth((p - 0.18) / 0.28);
-        const no = REDUCE ? 0 : smooth((p - 0.52) / 0.14);
+        const no = REDUCE ? 0 : SMALL
+          ? smooth((p - 0.72) / 0.28)
+          : smooth((p - 0.52) / 0.14);
         if (firstPose) {
           // the first report is where the page already is: start there
           firstPose = false; inA = inT = ni; outA = outT = no; orbit = orbitTarget = next;

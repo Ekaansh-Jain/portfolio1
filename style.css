@@ -580,8 +580,8 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    335vh of scroll-jack getting through five of them; neither the screenshot
    nor the title was readable, and a flick ate three projects. This is one
    plain screen: a native `scroll-snap-type: x mandatory` strip of cards, each
-   one the site's own window chrome over a readable shot, with the title,
-   the one-line summary and the headline number under it. Snap on a horizontal
+   one the site's own window chrome over a readable shot, with the title and
+   one-line summary. Snap on a horizontal
    strip runs on the compositor and needs no scroll handler at all.
    Hidden above 640px; the carousel is hidden below it. */
 .proj-deck{display:none}
@@ -609,9 +609,7 @@ body.hero-in .hero-tag{opacity:1;transform:none}
   text-shadow:0 0 16px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .7)}
 .deck-sum{margin:9px 0 0;font-size:15px;line-height:1.52;color:rgb(var(--ink) / .66);
   text-shadow:0 0 14px rgb(var(--paper) / .8),0 0 4px rgb(var(--paper) / .6)}
-.deck-foot{margin-top:14px;display:flex;align-items:baseline;justify-content:space-between;gap:14px}
-.deck-headline{font-size:13px;font-weight:500;letter-spacing:-.005em;color:rgb(var(--ink) / .5);
-  text-shadow:0 0 12px rgb(var(--paper) / .8)}
+.deck-foot{margin-top:14px;display:flex;align-items:baseline;justify-content:flex-end;gap:14px}
 .deck-cta{flex:none;font-size:13.5px;font-weight:500;color:rgb(var(--ink) / .85);
   text-shadow:0 0 12px rgb(var(--paper) / .85)}
 .deck-cta i{font-style:normal;display:inline-block;margin-left:3px}
@@ -884,10 +882,9 @@ body.hero-in .hero-tag{opacity:1;transform:none}
 #experience,#projects,#stack{position:relative;z-index:1}
 
 /* ---------- contact ---------- */
-/* 160vh of runway, pulled up 100vh so it starts while Stack still fills the
-   screen: the scene pins immediately and holds for the remaining 150vh.
-   z-index 2 puts it above the sheet's other sections so it dissolves over
-   them; pointer-events are handed back in JS once it is actually legible */
+/* On desktop, 160vh pulled up 100vh overlaps Stack by one screen. On phones,
+   Stack gets its own sticky dwell and this runway starts as it releases.
+   z-index 2 puts the scene above the sheet so it dissolves over the sections. */
 .contact-runway{position:relative;z-index:2;height:160vh;margin-top:-100vh;pointer-events:none}
 .contact-scene{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;justify-content:flex-end;margin:0;padding:0;overflow:hidden;color:#f4f2ee}
 .contact-scene.live{pointer-events:auto}
@@ -1048,7 +1045,9 @@ html.at-end{background:#393c38}
 
   /* --- stack: the board has to fit above the fold, caption included --- */
   .stack-wrap{gap:0}
-  .tech-keyboard-el{width:100%;height:min(46vh,380px);height:min(46svh,380px)}
+  .tech-keyboard-el{width:100%;height:min(54vh,420px);height:min(54svh,420px)}
+  .stack-runway{height:160svh}
+  .stack-runway > #stack{position:sticky;top:0}
   /* the desktop mask eats 48px top and 72px each side — far too much of a
      375px board, and it was clipping the outer keycaps */
   .tech-keyboard-el canvas{
@@ -1066,6 +1065,7 @@ html.at-end{background:#393c38}
   .placard-contact{right:22px;top:76px}
 
   /* --- contact --- */
+  .contact-runway{height:200svh;margin-top:-100svh}
   /* portrait crops the sunrise to its left third, which is just boats: move
      the window over so the sun and its reflection stay in frame */
   .contact-art::before,.contact-soft{background-position:56% 42%}
@@ -1084,6 +1084,8 @@ html.at-end{background:#393c38}
    instead of being pinned to the viewport */
 @media (max-height:560px) and (orientation:landscape) and (pointer:coarse){
   .section-stage,.projects-pin{min-height:0;padding-top:76px;padding-bottom:56px}
+  .stack-runway{height:250svh}
+  .stack-runway > #stack{position:sticky;top:0}
   .tech-keyboard-el{height:min(74svh,300px)}
   .deck-card{flex-basis:min(52vw,380px)}
 }
