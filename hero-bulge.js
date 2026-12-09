@@ -78,9 +78,12 @@
      arrives; everything below that gives up removes it again. */
   const useGL = CAP.tier > CAP.LOW;
   if (useGL) document.documentElement.classList.add('herogl');
+  // the rest of the page waits for the name (capability.js intro-hold)
+  const introGo = () => { if (window.__introGo) window.__introGo(); };
   function fallBackToDOM() {
     document.documentElement.classList.remove('herogl');
     document.body.classList.add('hero-in');
+    introGo();
   }
   if (!useGL) { fallBackToDOM(); return; }
 
@@ -441,6 +444,8 @@
         // pointer takes it back with the usual easing afterwards
         mx = x; my = nameY;
         material.uniforms.uSwap.value = x;
+        // the page comes in as the lens reaches the end of the name
+        if (t >= 0.8) introGo();
         material.uniforms.uLensY.value = nameY;
         if (t >= 1) { sweepRunning = false; material.uniforms.uSwap.value = 2; dropScript(); }
       }
@@ -778,11 +783,15 @@
       // the tag lands once the letters have converged — or, with the script
       // intro, once the lens has finished turning them bold
       setTimeout(() => document.body.classList.add('hero-in'), scriptReady ? SWEEP_DELAY + SWEEP_MS - 200 : 620);
+      // no Hindi phase (the font was slow): the English assembles, and the
+      // page arrives with it
+      if (!scriptReady) setTimeout(introGo, 500);
     } else {
       // deep-linked, reloaded or restored mid-page: no overture, just be there
       host.style.transition = '';
       host.style.opacity = '1';
       document.body.classList.add('hero-in');
+      introGo();
     }
 
   }

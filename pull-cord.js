@@ -445,12 +445,39 @@
   btn.addEventListener('click', (e) => { e.preventDefault(); yank(); });
 
   // script.js drives this from its scroll handler: 0 = hanging, 1 = reeled in
+  /* THE CORD DROPS IN (2026-12-10). While the page is held for the name
+     (capability.js intro-hold) the cord waits fully reeled up in the
+     ceiling, out of frame. On `introgo` its ANCHOR glides down to where it
+     belongs while the nodes are left to the physics, so the rope trails,
+     overshoots, bounces and swings into place, the stretch-and-rebound
+     that setLift deliberately avoids for scrolling is the entrance here. */
+  const OUT = LEN + PULL_H + 20;
+  let introHeld = !!(window.__introHeld && window.__introHeld()) && !reduce;
+  let wantLift = 0;
+  if (introHeld) { lift = OUT; reset(); }
+  function drop() {
+    if (!introHeld) return;
+    introHeld = false;
+    const from = lift, to = wantLift, t0 = performance.now(), MS = 720;
+    // a small sideways kick on the bell so it lands swinging
+    ox[N - 1] = px[N - 1] - 2.2;
+    (function f(now) {
+      const k = Math.min(1, (now - t0) / MS), e = 1 - Math.pow(1 - k, 3);
+      lift = Math.round(from + (to - from) * e);   // anchor only: the rope follows
+      wake();
+      if (k < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  if (introHeld) document.addEventListener('introgo', drop, { once: true });
+
   window.__cord = {
     setLift(e) {
       // on a phone even the bell is in the way of the content below it, so
       // the cord reels all the way out of frame; the hero is where it lives
       const reach = small && small.matches ? LEN + PULL_H + 20 : LIFT;
       const next = Math.round(Math.min(1, Math.max(0, e)) * reach);
+      // held for the intro: remember where to drop to, stay in the ceiling
+      if (introHeld) { wantLift = next; return; }
       if (next === lift) return;
       /* RIGID, not sprung. Moving only the anchor let the springy chain
          stretch and rebound — the "sometimes it bounces". The whole cord now

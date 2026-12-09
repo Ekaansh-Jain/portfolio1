@@ -78,6 +78,59 @@
   const NAMES = { 1: 'low', 2: 'mid', 3: 'high' };
   const listeners = [];
 
+  /* THE PLAIN-TEXT NAME IS HIDDEN BEFORE THE FIRST PAINT (2026-12-10).
+     hero-bulge.js hides the <h1> (html.herogl) when it is going to draw the
+     name in WebGL — but it is a deferred script, so it ran AFTER the first
+     paint, and every load flashed the black English name for a split second
+     before the Hindi intro began. This file is render-blocking, so the class
+     is set here, on the same condition hero-bulge.js uses (tier > LOW);
+     hero-bulge.js still removes it on every path that gives up.
+     If hero-bulge.js never boots at all (blocked, failed to load), nothing
+     would ever remove it, so: 6s after load with no WebGL hero on the page,
+     the <h1> comes back. */
+  /* THE STAGE IS EMPTY BUT FOR THE NAME (2026-12-10, user: "let the only
+     thing on the page be the Hindi Ekaansh Jain, and let everything else
+     come in"). On a fresh visit at the top, html.intro-hold hides the nav,
+     the cord and the tag from the first paint; window.__introGo() (called by
+     hero-bulge.js as the lens finishes its sweep) swaps it for
+     html.intro-go, which plays each one's entrance and fires `introgo`.
+     It never traps anyone: a scroll, wheel, touch or key releases it at
+     once, and so does a 7s timer if the hero never gets that far. */
+  let introHeld = false;
+  window.__introGo = function () {
+    if (!introHeld) return;
+    introHeld = false;
+    root.classList.remove('intro-hold');
+    root.classList.add('intro-go');
+    try { document.dispatchEvent(new Event('introgo')); } catch (e) {}
+    // the entrance animations own `transform` while they run; hand it back
+    // so hover effects work afterwards
+    setTimeout(() => { root.classList.add('intro-done'); root.classList.remove('intro-go'); }, 2200);
+  };
+  window.__introHeld = () => introHeld;
+  {
+    let navType = '';
+    try { const n = performance.getEntriesByType('navigation')[0]; navType = n ? n.type : ''; } catch (e) {}
+    const fresh = navType !== 'reload' && navType !== 'back_forward';
+    if (tier > LOW && fresh && !location.hash && (window.scrollY || 0) < 8 && !reduce) {
+      introHeld = true;
+      root.classList.add('intro-hold');
+      const go = () => window.__introGo();
+      ['wheel', 'touchstart', 'keydown', 'scroll'].forEach(t => window.addEventListener(t, go, { once: true, passive: true }));
+      setTimeout(go, 7000);
+    }
+  }
+  if (tier > LOW) {
+    root.classList.add('herogl');
+    window.addEventListener('load', () => setTimeout(() => {
+      if (!document.querySelector('.hero-gl canvas')) {
+        root.classList.remove('herogl');
+        if (document.body) document.body.classList.add('hero-in');
+        window.__introGo();
+      }
+    }, 6000));
+  }
+
   function apply() {
     root.classList.remove('tier-low', 'tier-mid', 'tier-high');
     root.classList.add('tier-' + NAMES[tier]);
