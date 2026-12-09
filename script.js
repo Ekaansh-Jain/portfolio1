@@ -372,6 +372,9 @@
     const textEl = $('#exp-text');
     const noteEl = $('#exp-note');
     const titleEl = $('#exp-win-title');
+    // dots under the card, for the swipe; touch screens only (style.css)
+    const dots = window.matchMedia && window.matchMedia('(hover:none)').matches ? document.createElement('div') : null;
+    if (dots) { dots.className = 'exp-dots'; win.after(dots); }
     // words wrapped individually so the new entry can rise in word by word
     let wi = 0;
     const words = t => t.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w
@@ -394,6 +397,7 @@
       $$('.exp-term').forEach(t => {
         t.classList.toggle('active', Number(t.getAttribute('data-exp')) === state.exp);
       });
+      if (dots) [...dots.children].forEach((d, i) => d.classList.toggle('on', i === state.exp));
     }
     // the title bar's file name types itself out
     let typeTimer = 0;
@@ -471,6 +475,59 @@
     let pendingIdx = null;
     let pendingTimer = null;
     let lockedUntil = 0;
+    function pick(idx) {
+      if (idx === state.exp) return;
+      clearTimeout(pendingTimer); pendingIdx = null;
+      state.exp = idx;
+      lockedUntil = performance.now() + COOLDOWN;
+      renderExp(true);
+    }
+    /* SWIPE THE CARD (2026-12-10, user picked "highlighter + swipe"). On a
+       touch screen the log window follows the thumb sideways and a swipe
+       past 44px moves to the next or previous entry; the highlighter in the
+       paragraph moves with it, and dots under the card say where you are.
+       touch-action:pan-y (style.css) leaves vertical scrolling to the page;
+       a gesture is only claimed once it is clearly more sideways than not. */
+    if (dots) {
+      EXP.forEach((e, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('aria-label', e.slug);
+        b.addEventListener('click', () => pick(i));
+        dots.appendChild(b);
+      });
+      let x0 = 0, y0 = 0, dx = 0, mode = 0;   // mode: 0 undecided, 1 swiping, -1 scrolling
+      const setDx = v => win.style.setProperty('--exp-dx', v.toFixed(1) + 'px');
+      win.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) { mode = -1; return; }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; mode = 0;
+      }, { passive: true });
+      win.addEventListener('touchmove', e => {
+        if (mode < 0) return;
+        const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+        if (!mode) {
+          if (Math.abs(mx) < 8 && Math.abs(my) < 8) return;
+          mode = Math.abs(mx) > Math.abs(my) * 1.2 ? 1 : -1;
+          if (mode < 0) return;
+          win.classList.add('dragging');
+        }
+        dx = mx;
+        // past either end it gives, but grudgingly
+        const atEnd = (dx > 0 && state.exp === 0) || (dx < 0 && state.exp === EXP.length - 1);
+        setDx(atEnd ? dx * 0.18 : dx * 0.42);
+      }, { passive: true });
+      const end = () => {
+        if (mode === 1) {
+          win.classList.remove('dragging');
+          setDx(0);
+          if (dx < -44 && state.exp < EXP.length - 1) pick(state.exp + 1);
+          else if (dx > 44 && state.exp > 0) pick(state.exp - 1);
+        }
+        mode = 0; dx = 0;
+      };
+      win.addEventListener('touchend', end, { passive: true });
+      win.addEventListener('touchcancel', end, { passive: true });
+    }
     // touch has no hover: a tap on a term selects it straight away
     wrap.addEventListener('click', e => {
       const t = e.target.closest('[data-exp]');
