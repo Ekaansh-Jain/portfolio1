@@ -52,6 +52,7 @@
   // rather than being welded to it, so the painting lags and settles after
   // the chain does — the difference between a hung object and a rigid stick
   let tagA = 0, tagV = 0;
+  let spin = 0, spinV = 0;   // the braid's roll, px along the cord
   /* THE CORD REELS IN. As you leave the hero the anchor is drawn up past the top
      edge, so the cord winds away into the ceiling and only the bell is left
      hanging. It is the anchor that moves, not the canvas, so the cord lags and
@@ -97,12 +98,18 @@
     const want = Math.atan2(px[N - 1] - px[N - 2], py[N - 1] - py[N - 2]);
     tagV = (tagV + (want - tagA) * 0.16) * 0.84;
     tagA += tagV;
+    /* THE BRAID TWISTS (2026-12-10). A hanging cord swings AND rotates about
+       its own length: the swing winds it up and it unwinds after. spinV is
+       driven by the bell's angular velocity and damped; draw() rolls the braid
+       ticks along the cord by `spin`, which reads as the cord turning. */
+    spinV = (spinV + tagV * 9) * 0.93;
+    spin += spinV;
   }
 
   function energy() {
     let e = 0;
     for (let i = 1; i < N; i++) e += Math.abs(px[i] - ox[i]) + Math.abs(py[i] - oy[i]);
-    return e + Math.abs(tagV) * 40 + (led !== ledT ? 1 : 0);
+    return e + Math.abs(tagV) * 40 + Math.abs(spinV) * 0.5 + (led !== ledT ? 1 : 0);
   }
 
   /* A BRAIDED COTTON CORD. The chain (and the beads before it) read as shiny
@@ -256,6 +263,24 @@
     return pts;
   }
 
+  /* THE CORD CASTS A SHADOW (2026-12-10). Without one it floats on the page
+     like a sticker; with one it hangs a few centimetres off a wall, and the
+     shadow swings a beat wide of the cord, which is what sells the distance.
+     Canvas shadows: the silhouette comes from whatever is drawn, the bell's
+     sprite included, and the offsets ignore the transform, so the light stays
+     put (upper left) however the bell turns. Offsets are in DEVICE pixels.
+     Only the body and the bell cast; the braid ticks and the LED do not. */
+  function shade(on) {
+    if (on) {
+      const dark = isDark();
+      ctx.shadowColor = dark ? 'rgba(0,0,0,.6)' : 'rgba(34,28,20,.2)';
+      ctx.shadowBlur = (dark ? 6 : 5) * dpr;
+      ctx.shadowOffsetX = 8 * dpr; ctx.shadowOffsetY = 12 * dpr;
+    } else {
+      ctx.shadowColor = 'rgba(0,0,0,0)'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    }
+  }
+
   function draw() {
     ctx.clearRect(0, 0, W, H);
     const pts = resample();
@@ -264,9 +289,11 @@
     ctx.strokeStyle = cMid; ctx.lineWidth = CORD_W;
     ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-    ctx.stroke();
+    shade(true); ctx.stroke(); shade(false);
     // the braid: slanted ticks along the arc length, alternating light / dark
-    let acc = 0, n = 0;
+    // start the pattern `spin` px along, and keep each tick's colour with it
+    // as it rolls (n counts whole ticks rolled past the top)
+    let acc = ((spin % TWIST) + TWIST) % TWIST, n = Math.floor(spin / TWIST);
     ctx.lineWidth = 0.9;
     for (let i = 1; i < pts.length; i++) {
       const dx = pts[i][0] - pts[i - 1][0], dy = pts[i][1] - pts[i - 1][1];
@@ -279,8 +306,9 @@
         if (pts[i - 1][1] + ty * s > 1) {   // nothing to draw above the top edge
           const cx = pts[i - 1][0] + tx * s, cy = pts[i - 1][1] + ty * s;
           const h = CORD_W * 0.46, sl = 1.35;
-          ctx.strokeStyle = n % 2 ? cHi : cLo;
-          ctx.globalAlpha = n % 2 ? 0.55 : 0.45;
+          const odd = ((n % 2) + 2) % 2;
+          ctx.strokeStyle = odd ? cHi : cLo;
+          ctx.globalAlpha = odd ? 0.55 : 0.45;
           ctx.beginPath();
           ctx.moveTo(cx - nx * h - tx * sl, cy - ny * h - ty * sl);
           ctx.lineTo(cx + nx * h + tx * sl, cy + ny * h + ty * sl);
@@ -295,7 +323,7 @@
     ctx.save();
     ctx.translate(px[N - 1], py[N - 1]);
     ctx.rotate(-tagA);
-    ctx.drawImage(pull, -PULL_W / 2, -1, PULL_W, PULL_H);
+    shade(true); ctx.drawImage(pull, -PULL_W / 2, -1, PULL_W, PULL_H); shade(false);
     drawLed();
     ctx.restore();
     const bx = px[N - 1] + Math.sin(tagA) * 11, by = py[N - 1] + Math.cos(tagA) * 11;
@@ -316,8 +344,36 @@
   }
   function wake() { if (!raf) { running = true; raf = requestAnimationFrame(tick); } }
 
+  /* THE SWITCH CLICKS (2026-12-10). A short synthesised "tock" (no audio
+     file): a band-passed noise transient for the mechanism plus a low sine
+     thump for the body, ~70ms, quiet. Only ever on a pull, which is a user
+     gesture, so no autoplay rules are involved. A 12ms tick on phones that
+     vibrate. Neither fires for a theme restored on load. */
+  let audio = null;
+  function clickSound() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audio = audio || new AC();
+      if (audio.state === 'suspended') audio.resume();
+      const t = audio.currentTime + 0.005, out = audio.createGain();
+      out.gain.value = 0.55; out.connect(audio.destination);
+      const len = Math.floor(audio.sampleRate * 0.03), buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      const nz = audio.createBufferSource(); nz.buffer = buf;
+      const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = isDark() ? 2600 : 2100; bp.Q.value = 1.4;
+      const ng = audio.createGain(); ng.gain.setValueAtTime(0.32, t); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
+      nz.connect(bp); bp.connect(ng); ng.connect(out); nz.start(t); nz.stop(t + 0.04);
+      const os = audio.createOscillator(); os.type = 'sine';
+      os.frequency.setValueAtTime(170, t); os.frequency.exponentialRampToValueAtTime(90, t + 0.06);
+      const og = audio.createGain(); og.gain.setValueAtTime(0.22, t); og.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      os.connect(og); og.connect(out); os.start(t); os.stop(t + 0.08);
+    } catch (e) { /* sound is a garnish, never a failure */ }
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(12); } catch (e) {}
+  }
   function commit() {
     armed = false;
+    clickSound();
     const next = isDark() ? 'light' : 'dark';
     if (window.__theme) window.__theme.set(next, true);
     btn.setAttribute('aria-label', label());

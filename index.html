@@ -37,11 +37,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- the hand the hero name is first written in, in Hindi (hero-bulge.js). Not
+     subset with text=: Devanagari needs the font's shaping rules for the
+     matras and the anusvara, which a text= subset can drop. unicode-range
+     still means only the Devanagari file is fetched. -->
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@300&display=block" rel="stylesheet">
 <!-- the remembered theme is set BEFORE the stylesheet loads, so only that
      theme's paintings are fetched and there is no flash of the light page
      CSP: vercel.json allows this script by its sha256 hash. If you change
      even one character of it, update the hash there or it will be blocked. -->
 <script>try{if(localStorage.getItem('ej-theme')==='dark')document.documentElement.setAttribute('data-theme','dark')}catch(e){}</script>
+<!-- Device tier, before the stylesheet: .tier-low must be on <html> for the
+     FIRST paint, or a weak phone promotes layers it is about to drop again.
+     Deliberately render-blocking for the same reason the theme script is. -->
+<script src="capability.js"></script>
 <link rel="stylesheet" href="style.css">
 <script src="tech-keyboard.js" defer></script>
 <script src="hero-bulge.js" defer></script>
@@ -51,6 +60,26 @@
 <!-- NAV -->
 <div id="nav">
   <div id="nav-inner">
+    <!-- Daybreak: the theme switch. The knob is a matte sun that an eclipse
+         carves into a crescent as it crosses (theme-toggle.js, style.css). -->
+    <button id="theme-toggle" hidden type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+      <span class="tt-track" aria-hidden="true">
+        <span class="tt-night"></span>
+        <span class="tt-cloud tt-c2"></span><span class="tt-cloud tt-c1"></span>
+        <span class="tt-star" style="left:14px;top:12px;--o:.9;--d:5.2s;--dl:.4s;transition-delay:.18s;width:3px;height:3px"></span>
+        <span class="tt-star" style="left:30px;top:30px;--o:.6;--d:6.1s;--dl:1.8s;transition-delay:.23s"></span>
+        <span class="tt-star" style="left:22px;top:40px;--o:.75;--d:4.6s;--dl:.9s;transition-delay:.28s"></span>
+        <span class="tt-star" style="left:46px;top:16px;--o:1;--d:5.8s;--dl:2.6s;transition-delay:.33s;width:3px;height:3px"></span>
+        <span class="tt-star" style="left:58px;top:36px;--o:.55;--d:6.6s;--dl:.2s;transition-delay:.38s"></span>
+        <span class="tt-star" style="left:40px;top:25px;--o:.7;--d:4.9s;--dl:1.3s;transition-delay:.43s"></span>
+        <span class="tt-star" style="left:66px;top:10px;--o:.85;--d:5.5s;--dl:2.1s;transition-delay:.48s;width:3px;height:3px"></span>
+        <span class="tt-star" style="left:9px;top:28px;--o:.5;--d:6.3s;--dl:3s;transition-delay:.53s"></span>
+        <span class="tt-knob"><span class="tt-orb"><span class="tt-sun"></span><span class="tt-moon"></span>
+          <i style="left:11px;top:22px;width:6px;height:6px"></i>
+          <i style="left:18px;top:31px;width:4px;height:4px"></i>
+          <i style="left:8px;top:13px;width:3px;height:3px"></i></span></span>
+      </span>
+    </button>
     <div class="nav-links">
       <a href="#experience">Experience</a>
       <a href="#projects">Projects</a>
@@ -130,7 +159,7 @@
     <div class="rail-col-only"><div class="exp-curtain label-rail">Experience</div></div>
     <div class="exp-stage">
       <div id="exp-hover" class="exp-curtain exp-block">
-        <div class="exp-copy">Most recently <span class="exp-term" data-exp="0">AI/ML Intern at Apsidata Solutions</span>, before that first place at the <span class="exp-term" data-exp="1">INNOAI Hackathon</span> and at the <span class="exp-term" data-exp="2">Samsung PRISM Hackathon</span>, second at the <span class="exp-term" data-exp="3">Caterpillar Hackathon</span>, third at <span class="exp-term" data-exp="4">Societe Generale Hackathon</span>, and currently finishing a Computer Science degree at <span class="exp-term" data-exp="5">VIT Vellore</span>.</div>
+        <div class="exp-copy">Most recently <span class="exp-term" data-exp="0">AI/ML Intern at Apsidata Solutions</span>, before that first place at the <span class="exp-term" data-exp="1">INNOAI Hackathon</span> and at the <span class="exp-term" data-exp="2">Samsung PRISM Hackathon</span>, second at the <span class="exp-term" data-exp="3">Caterpillar Hackathon</span>, third at <span class="exp-term" data-exp="4">Societe Generale Hackathon</span>, and currently finishing a Computer Science degree at <span class="exp-term" data-exp="5">VIT</span>.<div class="exp-hint" aria-hidden="true">Tap a name to read it</div></div>
         <div class="exp-divider"></div>
         <div class="exp-win">
           <div class="exp-win-bar">
@@ -183,9 +212,9 @@
          on a phone; this is one plain screen with a native snap strip. -->
     <div class="proj-deck" id="proj-deck">
       <div class="rail-col-only deck-rail"><div class="label-rail">Projects</div></div>
-      <div class="deck-strip" id="deck-strip"></div>
-      <div class="deck-dots" id="deck-dots" aria-hidden="true"></div>
-      <div class="deck-hint">Swipe &middot; tap a window for the case</div>
+      <!-- one <article class="pcard"> per project, each a full phone screen,
+           built by buildDeck in script.js -->
+      <div class="deck-list" id="deck-list"></div>
     </div>
   </div>
 
@@ -198,6 +227,17 @@
     <div class="rail-col-only"><div class="reveal label-rail">Stack</div></div>
     <div class="reveal stack-wrap">
       <tech-keyboard class="tech-keyboard-el"></tech-keyboard>
+      <!-- The board is WebGL, and WebGL is not promised: the context can be
+           refused outright, reclaimed by iOS under memory pressure, or simply
+           never built because the device cannot afford it. Stack used to
+           become an empty box in all three cases. This list is the section's
+           actual content, shown whenever the board is not there (see
+           .stack-fallback in style.css) and hidden the moment it is. -->
+      <ul class="stack-fallback" aria-label="Technologies">
+        <li>Python</li><li>Java</li><li>SQL</li><li>PyTorch</li><li>TensorFlow</li><li>RL</li>
+        <li>LLMs</li><li>RAG</li><li>LangChain</li><li>LangGraph</li><li>Whisper</li><li>scikit-learn</li>
+        <li>Hugging Face</li><li>Multi-Agent Systems</li><li>FastAPI</li>
+      </ul>
       <div class="stack-caption">
         <div id="key-label" class="key-label"></div>
         <div id="key-note" class="key-note"></div>
@@ -240,7 +280,13 @@
 
 <script src="ink-reveal.js" defer></script>
 <script src="script.js" defer></script>
+<script src="wet-paint.js" defer></script>
+<script src="cursor.js" defer></script>
+<!-- the pull cord is the theme switch again (restored 2026-12-10) -->
 <script src="pull-cord.js" defer></script>
+<!-- Daybreak retired 2026-12-10 (user asked for the cord back); restore this tag and
+     drop `hidden` on #theme-toggle to bring it back. -->
+<!-- <script src="theme-toggle.js" defer></script> -->
 <script src="/_vercel/insights/script.js" defer></script>
 </body>
 </html>

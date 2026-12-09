@@ -154,7 +154,7 @@
     { slug: 'corp-ladder.log', meta: '2025 · 1st Place', note: 'Climb the Corporate Ladder', text: 'A 3D Unity soft skills trainer whose Gemini + LangGraph agents adapt NPC behaviour in real-time from voice, posture, and response cues.' },
     { slug: 'cat-copilot.log', meta: '2026 · 2nd Place', note: 'CAT Copilot', text: 'CAT Copilot, a voice-first assistant for Caterpillar machine operators. I built its AI layer: a Whisper voice pipeline, a specialist-routed RAG knowledge base over machine procedures and domain docs, and a tool-based agent that grounds every answer in live telemetry.' },
     { slug: 'nexus-aml.log', meta: '2026 · 3rd Place', note: '~5x fewer false positives', text: 'Nexus AML, built at the Societe Generale iHackMyPlace Hackathon: an investigation agent that tests suspicious against legitimate explanations for each flagged account instead of scoring alerts, returning fully evidence-grounded verdicts.' },
-    { slug: 'vit.log', meta: '2023 — present · Vellore, India', note: 'CGPA 8.52 / 10', text: 'B.Tech in Computer Science and Engineering with an IoT specialisation, Vellore Institute of Technology.' }
+    { slug: 'vit.log', meta: '2023 — present', note: 'CGPA 8.52 / 10', text: 'B.Tech in Computer Science and Engineering at VIT.' }
   ];
 
   const $ = sel => document.querySelector(sel);
@@ -176,10 +176,23 @@
      block in style.css), so a rotation across the breakpoint costs nothing
      and there is no JS to re-run. */
   const smURL = src => src.replace(/\.(jpg|jpeg|png|webp)$/i, '-sm.$1');
+  /* The same WebP swap style.css makes for the paintings, for the images
+     whose urls are written from here. See the @supports note in style.css for
+     why the feature query is the only safe gate: a custom property holding an
+     `image-set()` a browser cannot read computes to nothing, and the element
+     is then simply blank. `CSS.supports` asks the identical question. */
+  const WEBP = !!(window.CSS && CSS.supports &&
+    CSS.supports('background-image', 'image-set(url("a.webp") type("image/webp"))'));
+  const webpURL = src => src.replace(/\.(jpg|jpeg|png)$/i, '.webp');
+  const imgValue = src => WEBP
+    ? "image-set(url('" + webpURL(src) + "') type('image/webp'),url('" + src + "') type('image/jpeg'))"
+    : "url('" + src + "')";
   function setShot(el, src) {
     if (!src) { el.style.removeProperty('--shot'); el.style.removeProperty('--shot-sm'); return; }
+    // the full-size shot stays JPEG: it is the desktop carousel's, and those
+    // files have no WebP twin
     el.style.setProperty('--shot', "url('" + src + "')");
-    el.style.setProperty('--shot-sm', "url('" + smURL(src) + "')");
+    el.style.setProperty('--shot-sm', imgValue(smURL(src)));
   }
 
   // the carousel's panels and progress ticks are built from CASES, so adding a
@@ -208,62 +221,74 @@
   })();
   const NP = CASES.length;
 
-  /* ---------- the phone's Projects: a swipe deck ----------
-     (2026-12-08) Built always, shown only below 640px (style.css). Native
-     `scroll-snap-type: x mandatory` on a horizontal strip is the one place
-     snap is both reliable and free — it runs on the compositor, needs no
-     scroll handler, and a flick lands on a card instead of sailing past five
-     of them. Each card is one readable screen: the window chrome the rest of
-     the site speaks in, the shot, the title and the one-line summary. Tapping
-     it opens the same case overlay the desktop
-     carousel opens. */
-  const deckStrip = document.getElementById('deck-strip');
-  const deckDots = document.getElementById('deck-dots');
+  /* ---------- the phone's Projects: a card per project ----------
+     Rewritten twice on 2026-12-09. It began as a horizontal swipe strip of
+     84vw cards showing `proj-*.jpg`, a 2560px-wide desktop mockup, inside
+     about 327 CSS pixels: at 0.13 scale every label in those mockups is grey
+     mush, and the window chrome made it worse by promising a screenshot and
+     not delivering one. The strip went too — horizontal scrolling inside a
+     vertical page is the gesture people miss, and it had a "Swipe" caption
+     under it, which is a layout admitting it is not obvious.
+
+     The first replacement zoomed instead: a 4:5 crop of each mockup, centred
+     on its biggest claim. It read as one clause of one sentence clipped at
+     both ends, floating in white, and it is a dead end by arithmetic — 13px
+     source copy needs ~0.8 scale, a 420px slice of a 2560px image, so any
+     crop legible enough to read is too small to be a picture of anything.
+
+     So the card shows the WHOLE frame instead, exact-fit: the shot box is
+     aspect-ratio 16/9 and the source is exactly 16/9, so `cover` crops
+     nothing. 327x184 on a phone. Unreadable as UI and that is the point —
+     these five are composed well enough to stay five distinct products at
+     that size, and detail is the case study's job.
+
+     NO CSS SCROLL-SNAP, and no per-card landing either: see snapTargets()
+     for why the cards stopped registering one each. */
+  const deckList = document.getElementById('deck-list');
   (function buildDeck() {
-    if (!deckStrip || !deckDots) return;
+    if (!deckList) return;
+    const total = String(CASES.length).padStart(2, '0');
     CASES.forEach((c, i) => {
       const card = document.createElement('article');
-      card.className = 'deck-card';
+      card.className = 'pcard';
       card.dataset.i = String(i);
       card.innerHTML =
-        '<div class="deck-win">' +
+        '<div class="pcard-face">' +
           '<div class="macwin-bar"><span class="dot dot-red"></span><span class="dot dot-yellow"></span>' +
-          '<span class="dot dot-green"></span><span class="macwin-slug">' + c.slug + '</span>' +
-          '<span class="macwin-spacer"></span></div>' +
-          '<div class="deck-shot" role="img" aria-label="' + c.title + ' interface"></div>' +
-        '</div>' +
-        '<h3 class="deck-title"></h3>' +
-        '<p class="deck-sum"></p>' +
-        '<div class="deck-foot"><span class="deck-cta">View case <i aria-hidden="true">&rarr;</i></span></div>';
-      card.querySelector('.deck-title').textContent = c.title;
-      card.querySelector('.deck-sum').textContent = c.summary;
-      if (c.image) setShot(card.querySelector('.deck-shot'), c.image);
-      card.addEventListener('click', () => openCase(i));
-      deckStrip.appendChild(card);
-
-      const d = document.createElement('button');
-      d.type = 'button';
-      d.className = 'deck-dot' + (i ? '' : ' on');
-      d.setAttribute('aria-label', 'Project ' + (i + 1));
-      d.addEventListener('click', () => {
-        const card = deckStrip.children[i];
-        if (card) deckStrip.scrollTo({ left: card.offsetLeft - (deckStrip.clientWidth - card.offsetWidth) / 2, behavior: 'smooth' });
+          '<span class="dot dot-green"></span><span class="macwin-slug"></span>' +
+          '<span class="pcard-n">' + String(i + 1).padStart(2, '0') + '<i>/' + total + '</i></span></div>' +
+          '<div class="pcard-main">' +
+            '<div class="pcard-shot" role="img"></div>' +
+            '<div class="pcard-body">' +
+              '<h3 class="pcard-title"></h3>' +
+              '<p class="pcard-sum"></p>' +
+              '<span class="pcard-cta">View case <i aria-hidden="true">&rarr;</i></span>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      card.querySelector('.macwin-slug').textContent = c.slug;
+      card.querySelector('.pcard-title').textContent = c.title;
+      card.querySelector('.pcard-sum').textContent = c.summary;
+      const shot = card.querySelector('.pcard-shot');
+      shot.setAttribute('aria-label', c.title + ' interface');
+      /* setShot writes --shot-sm (the 1024px twin, WebP where it is taken);
+         the card never wants the full-size file. */
+      if (c.image) setShot(shot, c.image);
+      /* A real button, not a div with a click handler: this is the only way
+         into a case study on a phone, so it has to be reachable by keyboard
+         and announce itself to a screen reader. */
+      /* A real button, and it is the FACE, not the slot: the slot is a whole
+         empty screen, and a tap anywhere on it would open a case. */
+      const face = card.querySelector('.pcard-face');
+      face.setAttribute('role', 'button');
+      face.setAttribute('tabindex', '0');
+      face.setAttribute('aria-label', 'Open case study: ' + c.title);
+      face.addEventListener('click', () => openCase(i));
+      face.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCase(i); }
       });
-      deckDots.appendChild(d);
+      deckList.appendChild(card);
     });
-    // the dots follow the strip. Position only — no layout read per frame
-    let dRaf = 0;
-    deckStrip.addEventListener('scroll', () => {
-      if (dRaf) return;
-      dRaf = requestAnimationFrame(() => {
-        dRaf = 0;
-        const w = deckStrip.scrollWidth - deckStrip.clientWidth;
-        const k = w > 0 ? Math.round((deckStrip.scrollLeft / w) * (NP - 1)) : 0;
-        for (let i = 0; i < deckDots.children.length; i++) {
-          deckDots.children[i].classList.toggle('on', i === k);
-        }
-      });
-    }, { passive: true });
   })();
 
   const state = {
@@ -351,7 +376,9 @@
     let wi = 0;
     const words = t => t.split(/(\s+)/).map(w => /^\s+$/.test(w) ? w
       : '<span class="w" style="--i:' + (wi++) + '">' + w.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>').join('');
-    function fillExp(split) {
+    // keepTitle: inside a swap the title bar is being typed out a character at
+    // a time, so writing the whole slug here would flash it and snap back
+    function fillExp(split, keepTitle) {
       const e = EXP[state.exp];
       if (split) {
         wi = 0;
@@ -362,7 +389,7 @@
         metaEl.textContent = e.meta;
         textEl.textContent = e.text;
         noteEl.textContent = e.note;
-        titleEl.textContent = e.slug;
+        if (!keepTitle) titleEl.textContent = e.slug;
       }
       $$('.exp-term').forEach(t => {
         t.classList.toggle('active', Number(t.getAttribute('data-exp')) === state.exp);
@@ -386,6 +413,13 @@
        another. A token cancels a swap overtaken by a newer one. The old
        scale-pulse on the whole window is gone — it read as a squish. */
     let swapTok = 0;
+    /* The word-by-word entrance wraps ~45 spans and animates every one of
+       them. That is a desktop luxury: on a phone it lands on the same frames
+       as the height glide and the title typing, so below the top tier the new
+       entry simply fades in as one block. The swap itself is kept — it is the
+       only interaction this section has. */
+    const CAP = window.__cap || { tier: 3, HIGH: 3 };
+    const perWord = CAP.tier >= CAP.HIGH;
     function renderExp(animate) {
       if (!animate || reduceMotion) { fillExp(false); return; }
       const tok = ++swapTok;
@@ -397,7 +431,7 @@
         const h0 = metaBox.offsetHeight;
         metaBox.style.transition = 'none';
         metaBox.style.height = h0 + 'px';
-        fillExp(true);
+        fillExp(perWord, true);
         metaBox.style.height = 'auto';
         const h1 = metaBox.offsetHeight;
         metaBox.style.height = h0 + 'px';
@@ -405,7 +439,9 @@
         metaBox.style.transition = 'height .48s cubic-bezier(.22,1,.36,1)';
         metaBox.style.height = h1 + 'px';
         metaBox.classList.toggle('leaving', false);
-        metaBox.classList.add('entering');
+        // without `entering` the children simply transition back out of
+        // `leaving` over .16s, which is the plain fade
+        if (perWord) metaBox.classList.add('entering');
         setTimeout(() => {
           if (tok !== swapTok) return;
           metaBox.style.transition = '';
@@ -521,6 +557,69 @@
      paintings' slow return (--adapt) plays as the light reaches them.
      Browsers without View Transitions get an instant swap plus that same
      slow return of the paintings. */
+  /* THE LAMP WARMS UP AND COOLS DOWN (2026-12-10). A real lamp is not a
+     switch between two colours. Turning it ON, the newly lit page arrives
+     warm and settles to neutral over ~1.4s, like a filament reaching
+     temperature; turning it OFF, a warm glow lingers round the bell and fades
+     as the room goes dark. One fixed layer per switch, opacity-only, removed
+     when its animation ends. It rides inside the View Transition's live new
+     page, so it plays as the light pools out (or in). NO FLICKER, ever: both
+     are single monotonic fades. See #lamp-glow in style.css. */
+  function lampGlow(next) {
+    const el = document.createElement('div');
+    el.className = 'lamp-glow ' + (next === 'dark' ? 'after' : 'warm');
+    el.setAttribute('aria-hidden', 'true');
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+    setTimeout(() => el.remove(), 2500);   // belt and braces if the animation never runs
+    document.body.appendChild(el);
+  }
+  /* FIREFOX DRAWS THE LIGHT ITSELF (2026-12-10). Measured in Firefox 162: it
+     runs View Transitions, but ignores BOTH mask-image and clip-path on the
+     ::view-transition-old/new snapshots. So the old lit page sat on top,
+     unmasked, for the whole transition and then the page snapped to dark —
+     "the animation doesn't come". There is no way to feature-detect that, so
+     the View Transition is reserved for Chromium (navigator.userAgentData is
+     Chromium-only) and every other engine gets lightPool(): a real element,
+     where masks work everywhere. It is the dark room as a flat layer with a
+     hole in it at the bell.
+       ON:  the light theme goes on underneath at once and the hole OPENS out
+            of the bell, so the lit page pours out of it.
+       OFF: the hole CLOSES in on the lit page until only the bell is left,
+            then the dark theme goes on under full cover and the layer fades,
+            the room coming back as your eyes adjust.
+     One element, one ~1s rAF writing a gradient, then it is gone. */
+  const VT_MASKS = !!(navigator.userAgentData && document.startViewTransition);
+  function lightPool(next, o, D, settle) {
+    const ov = document.createElement('div');
+    ov.className = 'light-pool';
+    ov.setAttribute('aria-hidden', 'true');
+    const hole = (r) => {
+      const g = 'radial-gradient(circle at ' + o.x.toFixed(1) + 'px ' + o.y.toFixed(1) + 'px,transparent ' + (r * 0.62).toFixed(1) +
+        'px,rgba(0,0,0,.45) ' + (r * 0.8).toFixed(1) + 'px,#000 ' + r.toFixed(1) + 'px)';
+      ov.style.webkitMaskImage = g; ov.style.maskImage = g;
+    };
+    const run = (from, to, ms, ease, done) => {
+      const t0 = performance.now();
+      (function f(now) {
+        const k = Math.min(1, (now - t0) / ms);
+        hole(from + (to - from) * ease(k));
+        if (k < 1) requestAnimationFrame(f); else done();
+      })(t0);
+    };
+    if (next === 'light') {
+      hole(0); document.body.appendChild(ov);
+      applyThemeNow('light'); settle(); lampGlow('light');
+      run(0, D, 1050, (k) => 1 - Math.pow(1 - k, 3), () => ov.remove());
+    } else {
+      hole(D); document.body.appendChild(ov);
+      run(D, 0, 800, (k) => k * k * (3 - 2 * k), () => {
+        applyThemeNow('dark'); settle(); lampGlow('dark');
+        ov.style.transition = 'opacity .55s ease';
+        requestAnimationFrame(() => { ov.style.opacity = '0'; });
+        setTimeout(() => ov.remove(), 700);
+      });
+    }
+  }
   function setTheme(next, animate) {
     if (!animate || reduceMotion) { applyThemeNow(next); return; }
     const root = document.documentElement;
@@ -529,15 +628,28 @@
       clearTimeout(switching);
       switching = setTimeout(() => root.classList.remove('theme-settling'), 1300);
     };
-    if (!document.startViewTransition) { applyThemeNow(next); settle(); return; }
     const vw = window.innerWidth, vh = window.innerHeight;
-    const o = (window.__cord && window.__cord.bell()) || { x: 48, y: 48 };
+    // the light pools out of the cord's bell (or the Daybreak knob, if it is ever back)
+    const o = (window.__toggle && window.__toggle.origin()) || (window.__cord && window.__cord.bell()) || { x: 48, y: 48 };
     const R = Math.hypot(Math.max(o.x, vw - o.x), Math.max(o.y, vh - o.y)) + 160;
     root.style.setProperty('--vt-x', o.x.toFixed(1) + 'px');
     root.style.setProperty('--vt-y', o.y.toFixed(1) + 'px');
     root.style.setProperty('--vt-r', Math.round(R) + 'px');
+    // the disc's solid core is 62% of its radius, so it must reach R / .62 to
+    // light the far corner
+    const D = Math.round(R / 0.62);
+    if (!VT_MASKS) { lightPool(next, o, D, settle); return; }
+    // Chromium: the mask is one fixed soft disc and the keyframes move plain
+    // mask-size / mask-position lengths, written per pull in literal px
+    const big = (D * 2) + 'px ' + (D * 2) + 'px';
+    const at0 = o.x.toFixed(1) + 'px ' + o.y.toFixed(1) + 'px', atD = (o.x - D).toFixed(1) + 'px ' + (o.y - D).toFixed(1) + 'px';
+    let dyn = document.getElementById('vt-dyn');
+    if (!dyn) { dyn = document.createElement('style'); dyn.id = 'vt-dyn'; document.head.appendChild(dyn); }
+    const kf = (a, b) => '{from{-webkit-mask-size:' + a[0] + ';mask-size:' + a[0] + ';-webkit-mask-position:' + a[1] + ';mask-position:' + a[1] +
+      '}to{-webkit-mask-size:' + b[0] + ';mask-size:' + b[0] + ';-webkit-mask-position:' + b[1] + ';mask-position:' + b[1] + '}}';
+    dyn.textContent = '@keyframes vtGrow' + kf(['0px 0px', at0], [big, atD]) + '@keyframes vtShrink' + kf([big, atD], ['0px 0px', at0]);
     root.dataset.vt = next === 'dark' ? 'off' : 'on';
-    const t = document.startViewTransition(() => { applyThemeNow(next); settle(); });
+    const t = document.startViewTransition(() => { applyThemeNow(next); settle(); lampGlow(next); });
     // a second pull mid-transition skips the first: expected, not an error
     t.ready.catch(() => {});
     t.finished.catch(() => {}).finally(() => { delete root.dataset.vt; });
@@ -547,8 +659,8 @@
   }
   // restoring a remembered choice is not a switch being thrown — no transition
   try { if (localStorage.getItem(THEME_KEY) === 'dark') applyThemeNow('dark'); } catch (e) {}
-  // TEMPORARY handle so the theme can be driven before the pull cord exists.
-  // The cord replaces this; the event contract above is what stays.
+  // The theme handle: the Daybreak toggle (theme-toggle.js) drives it, and it
+  // stays usable from the console.
   window.__theme = { set: setTheme, get: currentTheme, toggle: () => setTheme(currentTheme() === 'dark' ? 'light' : 'dark', true) };
 
   /* ---------- programmatic scrolling ----------
@@ -1134,6 +1246,10 @@
     // geometry (the match cut, the genie minimise, the panel wipes) is read
     // or written there at all.
     const projRect = (projEl && panels.length && !PHONE) ? projEl.getBoundingClientRect() : null;
+    // the deck's two reads, here with every other read in the handler
+    const deckKids = (PHONE && deckList) ? deckList.children : null;
+    const deckH = (deckKids && deckKids.length) ? deckKids[0].offsetHeight : 0;
+    const deckTop0 = deckH ? deckList.getBoundingClientRect().top : 0;
     const contactRect = contactEl ? contactEl.getBoundingClientRect() : null;
     const stackRect = (kbEl && stackEl && !reduceMotion) ? stackEl.getBoundingClientRect() : null;
     const exitRects = exitEls.map(el => el.getBoundingClientRect());
@@ -1204,6 +1320,8 @@
       height: macwin.offsetHeight
     } : null;
     // ====================== WRITE PHASE =====================
+
+    if (deckH) updateDeck(deckTop0, deckH);
 
     if (heroInner) {
       // .sheet is opaque white and has fully covered the hero by 1vh, so past
@@ -1285,6 +1403,8 @@
     const navFade = 1 - Math.min(1, Math.max(0, (y / vh - 0.33) / 0.29));
     navEl.style.setProperty('--nav-fade', navFade.toFixed(3));
     navEl.style.pointerEvents = navFade < 0.05 ? 'none' : '';
+    // .gone hides the theme toggle once faded, so an invisible switch cannot be clicked
+    navEl.classList.toggle('gone', navFade < 0.05);
     /* No `bare` and no `tucked` any more. There is no bar to un-glass, and the
        pull chain no longer takes its visibility from the nav — it rises out of
        frame on its own (--cord-lift below, and #cord in the CSS). */
@@ -1629,14 +1749,74 @@
      The hero <-> Experience boundary keeps its own tuned asymmetric rule
      below 1.5 viewports; CSS scroll-snap holds neither (snap-stop only
      governs a snap ANIMATION, and a continuous trackpad drag is not one). */
-  let snapCache = null;
-  const dropSnaps = () => { snapCache = null; };
+  /* THE CACHE HAS TO KNOW WHEN IT IS LYING (2026-12-09).
+     These are absolute document positions and they were computed once, on
+     the first settle of the session, then kept until a resize. But the page
+     grows AFTER that first settle — the web font swaps in and reflows every
+     block of copy, the project crops and the paintings decode and give their
+     boxes real heights — so by the time anyone had scrolled far enough to
+     use a landing, the landings were measured against a document that no
+     longer existed. The symptom is the page settling to a position that is
+     not the top of anything, which reads as the scroll having a mind of its
+     own. Keying the cache on the document height catches every one of those
+     causes for one `scrollHeight` read per settle, at idle, not per frame. */
+  let snapCache = null, snapCacheH = -1;
+
+  /* THE DECK (phone only). The stacking itself is CSS — five sticky slots,
+     see the note above .pcard in style.css. All JS adds is --p per card: 0
+     while you are reading it, 1 once the next slot has fully covered it.
+
+     NOTHING ABOUT THE DECK'S POSITION IS CACHED, and that is deliberate — a
+     first attempt cached each slot's absolute document top and the values
+     went stale exactly the way the snap cache used to (the font swaps, the
+     screenshots decode, the document grows underneath them), which showed up
+     as cards receding several hundred pixels late. Two live reads a frame
+     cost nothing next to that: the list's own rect, which is in normal flow
+     and so reports where slot 0 WOULD be, and one slot's height. Every slot
+     is the same height and they are stacked in order, so slot i sits at
+     top0 + i*h, and slot i is fully covered exactly when slot i+1 reaches 0.
+     Both reads happen in the read phase with all the others. */
+  let deckFaces = null;
+  const deckLast = [];
+  function updateDeck(top0, h) {
+    if (!deckList || !h) return;
+    if (!deckFaces) {
+      deckFaces = [].slice.call(deckList.children).map(c => c.querySelector('.pcard-face') || c);
+    }
+    const n = deckFaces.length;
+    for (let i = 0; i < n; i++) {
+      // nothing comes over the last one, so it never recedes
+      let p = i === n - 1 ? 0 : -(top0 + i * h) / h;
+      p = p < 0 ? 0 : p > 1 ? 1 : p;
+      // 3dp is well under half a pixel of scale on a 343px card; below that
+      // the write is a style invalidation that changes nothing on screen
+      const q = Math.round(p * 1000) / 1000;
+      if (q !== deckLast[i]) { deckLast[i] = q; deckFaces[i].style.setProperty('--p', q); }
+    }
+  }
+
+  const dropSnaps = () => { snapCache = null; snapCacheH = -1; };
   function snapTargets() {
-    if (snapCache) return snapCache;
+    const docH = document.documentElement.scrollHeight;
+    if (snapCache && snapCacheH === docH) return snapCache;
+    snapCacheH = docH;
     const vh = window.innerHeight || 1;
     const sy = window.scrollY || 0;
     const t = [];
-    if (projEl && panels.length) {
+    if (PHONE) {
+      /* One landing per slot, and they mean something again: a slot top is
+         exactly where its card has arrived and the next one is a full screen
+         below (--p === 0). Rest anywhere else inside a slot and you are
+         holding two half-cards. The slots are a viewport apart, so the
+         settle's accept band catches one from any resting position, which is
+         the point — this deck is meant to be one card at a time.
+         (A section-top landing is NOT added alongside: it would sit ~150px
+          from the first slot's and the two would tug at each other.) */
+      const cards = deckList ? deckList.children : [];
+      for (let k = 0; k < cards.length; k++) {
+        t.push(cards[k].getBoundingClientRect().top + sy);
+      }
+    } else if (projEl && panels.length) {
       const top = projEl.getBoundingClientRect().top + sy;
       // project k owns p in [k/NP, (k+1)/NP), so the middle of that band is
       // where its window is landed and still
@@ -1680,6 +1860,17 @@
   window.addEventListener('touchend', touchOff, { passive: true });
   window.addEventListener('touchcancel', touchOff, { passive: true });
 
+  function nearestLanding(y, vh) {
+    const ts = snapTargets();
+    let best = -1, bd = Infinity;
+    for (let i = 0; i < ts.length; i++) {
+      const d = Math.abs(ts[i] - y);
+      if (d < bd) { bd = d; best = ts[i]; }
+    }
+    // already there (2%), or too far to be where this gesture was aimed (50%)
+    return (best >= 0 && bd > vh * 0.02 && bd < vh * 0.5) ? best : -1;
+  }
+
   function settleBoundary() {
     if (settling || reduceMotion || state.caseIndex >= 0) return;
     const vh = window.innerHeight || 1;
@@ -1701,10 +1892,25 @@
         : vh;
       // Keep the Experience landing through the end of its sticky runway, so
       // a phone flick cannot skip it. Once landed, later gestures scroll on.
-      if (down && lastSettleY < vh * 0.9 && y > vh * 0.45 && y < expLanding + vh * 0.85) {
+      /* 0.85 -> 0.45 (2026-12-09). The band is there so a phone flick cannot
+         skip Experience, and it should be — but at 0.85 a flick that ended
+         1500px down got pulled back nearly 700px, after the finger was off
+         the glass. Being moved most of a screen backwards by a page you have
+         stopped touching is the single rudest thing a scroll can do, and it
+         is indistinguishable from a bug. Past half a screen beyond the
+         landing the reader has plainly committed to Projects; leave them. */
+      if (down && lastSettleY < vh * 0.9 && y > vh * 0.45 && y < expLanding + vh * 0.45) {
         target = expLanding;
       } else if (!down && lastSettleY > vh * 0.1 && y > vh * 0.1 && y < vh * 0.45) {
         target = 0;
+      } else if (Math.abs(y - lastSettleY) > vh * 0.08) {
+        /* PAST EXPERIENCE, THE CARDS LAND (2026-12-09). Projects on a phone
+           is five full-screen cards, and the whole point of that shape is
+           that a flick leaves you looking at ONE of them rather than at the
+           seam between two. Same rule the desktop uses below: only for a
+           gesture that was actually one, only to a landing already close,
+           and only when it is not already there. */
+        target = nearestLanding(y, vh);
       }
     } else if (y < vh * 1.5) {
       // the hero <-> Experience boundary, with its own tuned bands: past 45%
@@ -1723,13 +1929,7 @@
          "it feels stuck" complaint in a different costume. Under 8% of a
          screen the page stays exactly where it was put. */
       // everywhere else: the nearest landing, if one is close enough
-      const ts = snapTargets();
-      let best = -1, bd = Infinity;
-      for (let i = 0; i < ts.length; i++) {
-        const d = Math.abs(ts[i] - y);
-        if (d < bd) { bd = d; best = ts[i]; }
-      }
-      if (best >= 0 && bd > vh * 0.02 && bd < vh * 0.5) target = best;
+      target = nearestLanding(y, vh);
     }
     if (target < 0 || Math.abs(y - target) < 2) return;
     settling = true;
@@ -1778,6 +1978,9 @@
         // the font swap reflows: whatever the ghost's first rect measured
         // against the fallback face is now wrong, so take it again
         expWinDoc = null;
+        // the font swap reflowed every block on the page: the landings were
+        // measured against the fallback face and are now all slightly wrong
+        dropSnaps();
         onScroll();
         setupReveal();
         // reveals land two frames after their observer fires; give them that,

@@ -30,12 +30,33 @@
   if (!hero) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+  /* ---------- tier gate (2026-12-09) ----------
+     This is a full-screen fbm shader over the hero->Experience transition —
+     the single most fill-rate-hungry thing on the page, and it runs in the
+     first viewport of scroll, which is where a phone is least able to spare
+     anything. On `low` it does not boot at all, and script.js keeps the
+     cross-fade it already falls back to whenever html.ink-window is absent
+     (the same path `prefers-reduced-motion` has always taken). */
+  const CAP = window.__cap || { tier: 3, LOW: 1, guardGL: function () {}, onViewport: function () {} };
+  if (CAP.tier <= CAP.LOW) return;
+
   const cv = document.createElement('canvas');
   cv.className = 'ink-cover';
   cv.setAttribute('aria-hidden', 'true');
   const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return;
   hero.insertBefore(cv, hero.firstChild);
+  /* A lost context here would freeze the ink mid-wipe, leaving the hero
+     half-dissolved over Experience for the rest of the session. Dropping the
+     flag hands the boundary back to script.js's cross-fade. */
+  CAP.guardGL(cv, {
+    name: 'ink-reveal',
+    onLost: () => {
+      document.documentElement.classList.remove('ink-window');
+      cv.style.display = 'none';
+      hero.classList.remove('inking');
+    }
+  });
 
   const TEXT = 'Ekaansh Jain', WEIGHT = 600, FAMILY = '"Instrument Sans",Helvetica,Arial,sans-serif', LS = -0.07;
   const DMAX = 1.6;                 // distance encoding range, in viewport heights
@@ -131,12 +152,18 @@ void main(){
   // threaded, never a flat grey wash, and never a solid copy of the letters:
   // the distance field is far softer than the real glyphs, so a solid core
   // reads as a blurred shadow of the name (seen, rejected)
-  float dens = 0.03 + 1.05 * smoothstep(0.42, 0.72, threads);
+  // darker threads too (same request): a tighter, higher band of the thread
+  // noise, so the rim is dark strands with less grey wash between them
+  float dens = 0.02 + 1.3 * smoothstep(0.5, 0.68, threads);
   float rim = clamp(reached - open, 0.0, 1.0) * dens;
   float age = clamp(-g / 0.05, 0.0, 6.0);
   float stain = open * exp(-age * 2.4) * 0.14 * dens;
-  float fil = smoothstep(0.52, 0.8, fbm(nq * 10.0 + w1 * 7.0 + P * 0.3));
-  float tend = (1.0 - reached) * smoothstep(0.05, 0.0, f) * fil * 0.45 * (1.0 - settle);
+  /* DARKER TENDRILS (user, 2026-12-10: "let's see darker ones"). Finer
+     (a narrower band of the filament noise), reaching a little further ahead
+     of the front, and close to full ink strength instead of 0.45, so they
+     read as threads of real ink in water rather than grey haze. Same cost. */
+  float fil = smoothstep(0.58, 0.74, fbm(nq * 10.0 + w1 * 7.0 + P * 0.3));
+  float tend = (1.0 - reached) * smoothstep(0.075, 0.0, f) * fil * 0.95 * (1.0 - settle);
   float ink = (rim + stain + tend)
             * smoothstep(0.02, 0.14, P)                // builds as the letters break over it
             * (1.0 - smoothstep(0.84, 1.0, P)) * uInkA;
@@ -365,12 +392,15 @@ void main(){
     jump(p) { target = progress = Math.max(0, Math.min(1, p)); dirty = true; draw(); publish(); }
   };
 
+  /* Only a resize that changed the layout — not a phone address bar, which
+     used to force a full-viewport canvas realloc and a redraw of the whole
+     distance field in the middle of a scroll. The 180ms lets hero-bulge
+     refit the name to the new width first. */
   let rT = 0;
-  window.addEventListener('resize', () => {
+  CAP.onViewport(() => {
     clearTimeout(rT);
-    // after hero-bulge has refitted the name to the new width
     rT = setTimeout(() => { fit(); distReady = false; dirty = true; draw(); }, 180);
-  }, { passive: true });
+  });
   document.addEventListener('themechange', () => { readTheme(); draw(); });
   fit();
   readTheme();

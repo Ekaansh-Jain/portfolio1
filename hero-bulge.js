@@ -23,6 +23,18 @@
   const FONT_WEIGHT = 600;
   const FONT_FAMILY = '"Instrument Sans",Helvetica,Arial,sans-serif';
   const LETTER_SPACING = -0.07; // em
+  /* THE NAME STARTS HANDWRITTEN, IN HINDI (2026-12-10). On a fresh load at
+     the top the name is first written in ink as एकांश जैन (Kalam Light, a
+     handwritten Devanagari), then the bulge itself rolls across
+     it left to right and the letters turn into the bold face as the dome
+     passes over them: the swap happens under the lens, so the effect the
+     visitor is about to play with is what reveals the name. The Hindi is
+     sized to the SAME WIDTH as the bold name (capped so it never towers over
+     it), so the name never changes size — only its script. Skipped for reloads, deep links and reduced motion. */
+  const SCRIPT_FAMILY = '"Kalam",cursive';
+  const SCRIPT_TEXT = 'एकांश जैन';
+  const SWEEP_DELAY = 1050, SWEEP_MS = 1500, INK_MS = 950;
+  let scriptReady = false, scriptIntro = false;
   /* Read from the stylesheet rather than hard-coded, so the name follows the
      theme. This canvas is uploaded to the GPU as a texture — a custom property
      change cannot reach it, which is why paintTexture() is re-run on
@@ -38,13 +50,39 @@
   const ELEVATION = 0.14; // peak height as a fraction of camera distance
                           // (tutorial: 0.7 units at camera z = 5)
   const LERP = 0.1;     // mouse follow easing, as in the tutorial
-  const SEGMENTS = 254;
   const COARSE = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+
+  /* ---------- how much of this to run (2026-12-09) ----------
+     See capability.js. The plane's segment count is the whole cost of this
+     effect: 254x254 is 65,025 vertices re-displaced every frame of the
+     intro, and the dome it carves is smooth enough at far less. The three
+     tiers are a visual judgement, not a guess — at 254 and at 160 the
+     letters bulge identically; below ~96 the dome's edge starts to facet,
+     which is why `low` does not render at all rather than render badly. */
+  const CAP = window.__cap || { tier: 3, LOW: 1, guardGL: function () {}, onViewport: function () {}, onTier: function () {} };
+  const SEGMENTS = CAP.tier >= 3 ? 254 : 160;
 
   const inner = document.querySelector('.hero-inner');
   const measureEl = document.getElementById('hero-name-measure');
   const contentEl = document.querySelector('.hero-content');
   if (!inner || !measureEl || !contentEl) return;
+
+  /* THE NAME MUST SURVIVE THIS FILE FAILING.
+     `.hero-name-measure` is the real <h1>; it used to be permanently
+     `color:transparent` because the visible name is a GPU texture. So any
+     failure here — WebGL refused, the three.js import blocked or offline, a
+     context lost on iOS, or simply a device too weak to be given a WebGL
+     hero — left the page with NO NAME ON IT AT ALL. The CSS default is now
+     the visible <h1>, and this class is what hides it. It is set here, at
+     parse time, so there is no flash of the DOM name before the canvas
+     arrives; everything below that gives up removes it again. */
+  const useGL = CAP.tier > CAP.LOW;
+  if (useGL) document.documentElement.classList.add('herogl');
+  function fallBackToDOM() {
+    document.documentElement.classList.remove('herogl');
+    document.body.classList.add('hero-in');
+  }
+  if (!useGL) { fallBackToDOM(); return; }
 
   const host = document.createElement('div');
   host.className = 'hero-gl';
@@ -86,6 +124,13 @@
 
   let THREE, renderer, scene, camera, material, mesh, geo;
   let vw = 0, vh = 0, dpr = 1, fontSize = 0, textHalfW = 1;
+  /* THE NAME TEXTURES ARE SUPERSAMPLED. The dome magnifies the plane by up
+     to 1/(1-ELEVATION) ≈ 1.16x, so a texture at exactly the screen's pixel
+     density is stretched under the lens and goes soft — the lens is where
+     everyone looks. On the top tier the name is rasterised at 1.25x the
+     screen density (clamped to the GPU's texture limit), so it stays sharp
+     at full magnification. */
+  let texDpr = 1;
   let mx = 0, my = 0, tmx = 0, tmy = 0; // lerped / target mouse, in UV space
   let spread = 0;        // scroll-driven: letters drift apart as the hero leaves
   let introSpread = 0;   // load-driven: letters converge INTO the name
@@ -93,17 +138,100 @@
   let introRunning = false;
   const INTRO_MS = 1150;
   let texCanvas, texCtx, texture;
+  let scriptCanvas, scriptCtx, scriptTex;
+  let sweepStart = 0, sweepRunning = false;
+  let nameL = 0.2, nameR = 0.8, nameY = 0.5;   // the name's box in UV space
   let pendingLayout = false;
 
   /* Paint the hero name into a viewport-sized transparent canvas, at the
      screen position the (invisible) DOM measure element occupies. Plane UVs
      map 1:1 to the viewport, so the glyphs land exactly where the DOM says. */
-  function paintTexture() {
+  // the script is only ever needed for the intro: give its viewport-sized
+  // texture back to the GPU the moment the sweep is over
+  function dropScript() {
+    scriptReady = false;
+    scriptCanvas.width = scriptCanvas.height = 1;
+    const old = scriptTex;
+    scriptTex = new THREE.CanvasTexture(scriptCanvas);
+    material.uniforms.uTex2.value = scriptTex;
+    old.dispose();
+  }
+  // the bold name's ink rectangle, computed exactly the way paintTexture
+  // draws it (per-glyph advances with hand-applied tracking, 'middle' baseline)
+  function boldInkBox(rect, innerRect) {
+    probeCtx.font = fontString(fontSize);
+    probeCtx.textBaseline = 'middle';
+    probeCtx.textAlign = 'left';
+    const chars = Array.from(TEXT), spacing = fontSize * LETTER_SPACING;
+    const x0 = rect.left - innerRect.left, y = rect.top - innerRect.top + rect.height / 2;
+    let x = x0, l = Infinity, r = -Infinity, t = Infinity, bt = -Infinity;
+    for (let i = 0; i < chars.length; i++) {
+      const m = probeCtx.measureText(chars[i]);
+      if (chars[i] !== ' ') {
+        l = Math.min(l, x - m.actualBoundingBoxLeft); r = Math.max(r, x + m.actualBoundingBoxRight);
+        t = Math.min(t, y - m.actualBoundingBoxAscent); bt = Math.max(bt, y + m.actualBoundingBoxDescent);
+      }
+      x += m.width + (i < chars.length - 1 ? spacing : 0);
+    }
+    return { l, r, t, b: bt };
+  }
+  function paintScript() {
+    if (!scriptCtx) return;
     const rect = measureEl.getBoundingClientRect();
     const innerRect = inner.getBoundingClientRect();
+    scriptCtx.setTransform(1, 0, 0, 1, 0, 0);
+    scriptCtx.clearRect(0, 0, scriptCanvas.width, scriptCanvas.height);
+    if (!scriptReady) return;
+    scriptCtx.scale(texDpr, texDpr);
+    /* ALIGNED TO THE BOLD NAME'S INK, NOT TO THE <h1>'S BOX (user: the two
+       names did not line up). The DOM box loses one letter-space at the end,
+       its vertical middle is not the letters' middle, and the Hindi used to
+       be capped narrower — together the Hindi sat off to the left, high, and
+       short. Now both are measured as drawn: the Hindi's ink spans exactly
+       from the left edge of the bold "E" to the right edge of its "n", and
+       the two inks share a vertical centre. */
+    const b = boldInkBox(rect, innerRect);
+    scriptCtx.font = '300 100px ' + SCRIPT_FAMILY;
+    scriptCtx.textAlign = 'left';
+    scriptCtx.textBaseline = 'alphabetic';
+    const hm = scriptCtx.measureText(SCRIPT_TEXT);
+    const hW = hm.actualBoundingBoxLeft + hm.actualBoundingBoxRight;
+    const hH = hm.actualBoundingBoxAscent + hm.actualBoundingBoxDescent;
+    let k = (b.r - b.l) / Math.max(1, hW);
+    // never let the Hindi tower over the bold letters: past 1.75x their
+    // height, fit the height instead and centre it across the name
+    if (hH * k > (b.b - b.t) * 1.75) k = (b.b - b.t) * 1.75 / Math.max(1, hH);
+    const size = 100 * k;
+    scriptCtx.font = '300 ' + size.toFixed(2) + 'px ' + SCRIPT_FAMILY;
+    scriptCtx.fillStyle = INK();
+    const inkW = hW * k;
+    const sx = (b.l + b.r) / 2 - inkW / 2 + hm.actualBoundingBoxLeft * k;
+    const sy = (b.t + b.b) / 2 + (hm.actualBoundingBoxAscent - hm.actualBoundingBoxDescent) * k / 2;
+    /* SOLID, THIN, ITALIC (user, 2026-12-10). Kalam's own lean is kept (an
+       earlier pass stood it upright; the user wants the hand italic). Kalam's
+       lightest weight is still too heavy at hero size, so the stroke is
+       THINNED: the glyphs are filled, then their outline is stroked with
+       destination-out, which shaves the same width off every edge and leaves
+       a finer pen line with the handwriting intact. No bleed, no grain. */
+    scriptCtx.fillText(SCRIPT_TEXT, sx, sy);
+    scriptCtx.globalCompositeOperation = 'destination-out';
+    scriptCtx.lineJoin = 'round';
+    scriptCtx.lineWidth = size * 0.034;
+    scriptCtx.strokeText(SCRIPT_TEXT, sx, sy);
+    scriptCtx.globalCompositeOperation = 'source-over';
+    if (scriptTex) scriptTex.needsUpdate = true;
+  }
+
+  function paintTexture() {
+    paintScript();
+    const rect = measureEl.getBoundingClientRect();
+    const innerRect = inner.getBoundingClientRect();
+    nameL = (rect.left - innerRect.left) / Math.max(1, innerRect.width);
+    nameR = (rect.right - innerRect.left) / Math.max(1, innerRect.width);
+    nameY = 1 - (rect.top - innerRect.top + rect.height / 2) / Math.max(1, innerRect.height);
     texCtx.setTransform(1, 0, 0, 1, 0, 0);
     texCtx.clearRect(0, 0, texCanvas.width, texCanvas.height);
-    texCtx.scale(dpr, dpr);
+    texCtx.scale(texDpr, texDpr);
     texCtx.font = fontString(fontSize);
     texCtx.textBaseline = 'middle';
     texCtx.fillStyle = INK();
@@ -154,8 +282,9 @@
     #else
     precision mediump float;
     #endif
-    uniform sampler2D uTex;
-    uniform float uBreak, uAsp;
+    uniform sampler2D uTex, uTex2;
+    uniform float uBreak, uAsp, uSwap, uInk, uLensY, uPx;
+    uniform vec2 uRes;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float n(vec2 p){
@@ -180,6 +309,27 @@
         keep = smoothstep(t, t + 0.32, nz);
       }
       vec4 c = texture2D(uTex, uv);
+      // the intro: left of the swap line is the bold name, right of it the
+      // script; uSwap rides with the dome, so the change happens under the lens
+      if (uSwap < 1.5) {
+        /* The Hindi is NOT bulged (user). The plane is warped by the dome,
+           so vUv under the lens is magnified; gl_FragCoord is the flat
+           screen position, and the plane maps 1:1 to the viewport, so
+           sampling there draws the Hindi as if the lens were not over it. */
+        vec4 s = texture2D(uTex2, gl_FragCoord.xy / uRes);
+        s.a *= uInk;   // a plain, clean fade in
+        /* THE SWAP EDGE IS THE LENS'S LEADING ARC, and it is CRISP.
+           The first version cross-faded the two names across a band, so for
+           a moment both sat on top of each other at half strength — ghosted,
+           muddy, which read as low quality. Now every pixel is one name or
+           the other, split by an arc (the front of a circle trailing the
+           dome) and antialiased over ~1.5 screen pixels only. */
+        vec2 lc = vec2(uSwap - 0.22, uLensY);
+        float d = length((vUv - lc) * vec2(uAsp, 1.0)) - 0.22 * uAsp;
+        float bold = 1.0 - smoothstep(-uPx, uPx, d);
+        bold = max(bold, step(vUv.x, lc.x));
+        c = mix(s, c, bold);
+      }
       c.a *= keep;
       if (c.a < 0.004) discard;
       gl_FragColor = c;
@@ -200,10 +350,23 @@
     measureEl.style.fontSize = fontSize + 'px';
     textHalfW = Math.max(1, textWidth(fontSize) / 2);
 
-    const tw = Math.round(vw * dpr), th = Math.round(vh * dpr);
+    const maxTex = (renderer && renderer.capabilities && renderer.capabilities.maxTextureSize) || 4096;
+    texDpr = Math.min(dpr * (CAP.tier >= 3 ? 1.25 : 1), maxTex / Math.max(vw, vh, 1));
+    const tw = Math.round(vw * texDpr), th = Math.round(vh * texDpr);
     const resized = texCanvas.width !== tw || texCanvas.height !== th;
     texCanvas.width = tw;
     texCanvas.height = th;
+    if (scriptReady && scriptCanvas && (scriptCanvas.width !== tw || scriptCanvas.height !== th)) {
+      scriptCanvas.width = tw; scriptCanvas.height = th;
+      if (scriptTex && material) {
+        const old = scriptTex;
+        scriptTex = new THREE.CanvasTexture(scriptCanvas);
+        scriptTex.minFilter = scriptTex.magFilter = THREE.LinearFilter;
+        scriptTex.generateMipmaps = false;
+        material.uniforms.uTex2.value = scriptTex;
+        old.dispose();
+      }
+    }
     /* A NEW TEXTURE ON EVERY SIZE CHANGE. three allocates GPU texture storage
        once, at the first upload, and later uploads of a canvas with a
        different size go into that old allocation: the name came out squashed
@@ -239,9 +402,11 @@
     material.uniforms.uElevation.value = dist * ELEVATION;
     material.uniforms.uHalfW.value = textHalfW;
     material.uniforms.uAsp.value = vw / Math.max(1, vh);
+    material.uniforms.uPx.value = 1.5 * (vw / Math.max(1, vh)) / Math.max(1, vw);
 
     renderer.setPixelRatio(dpr);
     renderer.setSize(vw, vh, true);
+    { const b = renderer.getDrawingBufferSize(new THREE.Vector2()); material.uniforms.uRes.value.copy(b); }
     // paint one frame synchronously: rAF is paused in background tabs, and
     // without this the hero is blank until the tab is focused
     material.uniforms.uMouse.value.set(mx, my);
@@ -265,12 +430,32 @@
     if (pendingLayout) layout();
     mx += (tmx - mx) * LERP;
     my += (tmy - my) * LERP;
+    if (sweepRunning) {
+      const t = (performance.now() - sweepStart) / SWEEP_MS;
+      if (t >= 0) {
+        // ease in-out: the lens gathers, crosses the name, slows off the end
+        const e = t >= 1 ? 1 : (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+        const pad = 0.06;
+        const x = (nameL - pad) + (nameR - nameL + pad * 2) * e;
+        // the dome IS the cursor for the length of the sweep; the real
+        // pointer takes it back with the usual easing afterwards
+        mx = x; my = nameY;
+        material.uniforms.uSwap.value = x;
+        material.uniforms.uLensY.value = nameY;
+        if (t >= 1) { sweepRunning = false; material.uniforms.uSwap.value = 2; dropScript(); }
+      }
+    }
     if (introRunning) {
       // easeOutExpo: the letters arrive fast and settle, rather than coasting
       const t = Math.min(1, (performance.now() - introStart) / INTRO_MS);
       const e = t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
-      introSpread = textHalfW * 0.5 * (1 - e);
-      if (t >= 1) { introRunning = false; introSpread = 0; }
+      if (scriptIntro) {
+        // the Hindi does not slide in: it fades in where it stands
+        introSpread = 0;
+        const k = Math.min(1, (performance.now() - introStart) / INK_MS);
+        material.uniforms.uInk.value = 1 - Math.pow(1 - k, 2.2);
+      } else introSpread = textHalfW * 0.5 * (1 - e);
+      if (t >= 1) { introRunning = false; introSpread = 0; material.uniforms.uInk.value = 1; }
     }
     else if (shiverAt) {
       const t = (performance.now() - shiverAt) / SHIVER_MS;
@@ -318,7 +503,7 @@
 
   function shouldRun() {
     if (document.hidden) return false;
-    if (introRunning) return true;
+    if (introRunning || sweepRunning) return true;
     if (shivering()) return true;
     if (scrolling) return false;
     // ...and with no mouse there is nothing for the idle loop to follow: on a
@@ -423,7 +608,15 @@
   };
 
   async function boot() {
-    THREE = await import(THREE_URL);
+    /* An unhandled rejection here used to mean a blank hero: `three` is
+       fetched from a CDN, and a blocked, offline or rate-limited fetch threw
+       past every catch on the page. The <h1> comes back instead. */
+    try {
+      THREE = await import(THREE_URL);
+    } catch (e) {
+      fallBackToDOM();
+      return;
+    }
     /* antialias:false, deliberately. MSAA only smooths GEOMETRY edges, and the
        only geometry here is one plane whose border is off screen — every edge
        you actually see is a glyph edge, which lives in the texture's alpha and
@@ -434,6 +627,20 @@
     renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
     renderer.domElement.style.cssText = 'display:block;width:100%;height:100%';
     host.appendChild(renderer.domElement);
+    /* iOS reclaims WebGL contexts under memory pressure and this page asks
+       for several. Without this the hero was blank for the rest of the
+       session; now the <h1> takes over immediately and the canvas rebuilds
+       itself if the browser ever gives the context back. */
+    CAP.guardGL(renderer.domElement, {
+      name: 'hero-bulge',
+      onLost: () => { setRunning(false); fallBackToDOM(); host.style.opacity = '0'; },
+      onRestored: () => {
+        document.documentElement.classList.add('herogl');
+        host.style.opacity = '1';
+        pendingLayout = true;
+        layout();
+      }
+    });
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 4000);
 
@@ -443,10 +650,21 @@
     texture.minFilter = THREE.LinearFilter;
     texture.magFilter = THREE.LinearFilter;
     texture.generateMipmaps = false;
+    scriptCanvas = document.createElement('canvas');
+    scriptCtx = scriptCanvas.getContext('2d');
+    scriptTex = new THREE.CanvasTexture(scriptCanvas);
+    scriptTex.minFilter = scriptTex.magFilter = THREE.LinearFilter;
+    scriptTex.generateMipmaps = false;
 
     material = new THREE.ShaderMaterial({
       uniforms: {
         uTex: { value: texture },
+        uTex2: { value: scriptTex },
+        uSwap: { value: 2 },
+        uInk: { value: 1 },
+        uLensY: { value: 0.5 },
+        uPx: { value: 0.002 },
+        uRes: { value: new THREE.Vector2(1, 1) },
         uMouse: { value: new THREE.Vector2(0.5, 0.5) },
         uRadius: { value: RADIUS },
         uElevation: { value: 0 },
@@ -464,6 +682,23 @@
     mesh = new THREE.Mesh(geo, material);
     scene.add(mesh);
 
+    // the script phase: a fresh visit at the top only, with motion allowed and
+    // the face actually loaded (a slow font is simply skipped, never waited on)
+    let navKind = '';
+    try { const n = performance.getEntriesByType('navigation')[0]; navKind = n ? n.type : ''; } catch (e) {}
+    const reloaded = navKind === 'reload' || navKind === 'back_forward';
+    const startedAtTop = (window.scrollY || 0) < 8 && !reloaded;
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (startedAtTop && !reduce && document.fonts && document.fonts.load) {
+      try {
+        const got = await Promise.race([
+          document.fonts.load('300 100px ' + SCRIPT_FAMILY, SCRIPT_TEXT),
+          new Promise(r => setTimeout(() => r([]), 1200))
+        ]);
+        scriptReady = !!(got && got.length);
+      } catch (e) { scriptReady = false; }
+    }
+    if (scriptReady) { material.uniforms.uSwap.value = -1; material.uniforms.uInk.value = 0; }   // all script, no ink yet
     layout();
     /* RESTORED MID-PAGE (a refresh anywhere past the top). Everything that
        shapes the name arrives as an event: the drift from scroll, the break
@@ -499,16 +734,15 @@
     });
     document.addEventListener('visibilitychange', () => setRunning(shouldRun()));
 
-    let resizeTimer = 0;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
-      /* a phone's address bar resizes the window all through a scroll; once
-         the hero is off screen there is nothing to rebuild the texture for,
-         so the rebuild waits until the hero comes back (onScroll / frame) */
-      resizeTimer = setTimeout(() => {
-        if ((window.scrollY || 0) > (window.innerHeight || 1) * 1.05) { pendingLayout = true; return; }
-        layout();
-      }, 100);
+    /* A phone's address bar used to drive this. `__cap.onViewport` fires only
+       for a resize that changed something this page is sized by — a width
+       change or a rotation — so the texture rebuild (a new GPU allocation
+       and a full repaint of the name) no longer lands in the middle of a
+       scroll. Once the hero is off screen the rebuild waits until it is back
+       (onScroll / frame), exactly as before. */
+    CAP.onViewport(() => {
+      if ((window.scrollY || 0) > (window.innerHeight || 1) * 1.05) { pendingLayout = true; return; }
+      layout();
     });
 
     /* The old reveal slid the whole WebGL canvas up 42px and faded it, while
@@ -523,21 +757,27 @@
        the intro simply starts it wide and eases it to zero. The letters
        converge into place. It costs one extra uniform per frame, no layer
        transform at all, and the tag is staggered to land just after them. */
-    // a reload or back/forward boots with no overture (see `quiet` in script.js)
-    let navKind = '';
-    try { const n = performance.getEntriesByType('navigation')[0]; navKind = n ? n.type : ''; } catch (e) {}
-    const reloaded = navKind === 'reload' || navKind === 'back_forward';
-    const startedAtTop = (window.scrollY || 0) < 8 && !reloaded;
+    // a reload or back/forward boots with no overture (see `quiet` in script.js);
+    // navKind / startedAtTop are worked out above, before the first layout
     host.style.opacity = '0';
     host.style.transition = 'opacity .55s cubic-bezier(.16,1,.3,1)';
     if (startedAtTop) {
       introStart = performance.now();
       introRunning = true;
       introSpread = textHalfW * 0.5;
+      if (scriptReady) {
+        scriptIntro = true;
+        introSpread = 0;
+        material.uniforms.uInk.value = 0;
+        sweepStart = performance.now() + SWEEP_DELAY; sweepRunning = true;
+        // no canvas fade: the ink's own soak is the arrival
+        host.style.transition = ''; host.style.opacity = '1';
+      }
       setRunning(true);
       requestAnimationFrame(() => { host.style.opacity = '1'; });
-      // the tag lands once the letters have essentially converged
-      setTimeout(() => document.body.classList.add('hero-in'), 620);
+      // the tag lands once the letters have converged — or, with the script
+      // intro, once the lens has finished turning them bold
+      setTimeout(() => document.body.classList.add('hero-in'), scriptReady ? SWEEP_DELAY + SWEEP_MS - 200 : 620);
     } else {
       // deep-linked, reloaded or restored mid-page: no overture, just be there
       host.style.transition = '';

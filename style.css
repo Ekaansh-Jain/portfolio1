@@ -71,18 +71,36 @@ html.quiet *,html.quiet *::before,html.quiet *::after{transition:none!important;
    THERE IS NO FLICKER HERE AND THERE MUST NOT BE ONE: a stutter of full-screen
    flashes sits in the 3-50Hz band WCAG 2.3.1 exists to prevent, and was
    reported as hurting to look at when it was tried. */
-@property --vtr{syntax:'<length>';inherits:true;initial-value:0px}
+/* The mask is ONE fixed soft disc (a radial gradient sized to its own box)
+   and the animation moves plain mask-size / mask-position lengths; the
+   keyframes carry literal pixels and are written per pull by setTheme() into
+   <style id="vt-dyn">. THE FEATHER SCALES WITH THE RADIUS (the last 38% of
+   the disc), so the edge is tight near the bell and spreads as the light
+   travels, the way light falls off with distance.
+   Chromium only: Firefox ignores mask AND clip-path on these snapshots, so it
+   gets lightPool() in script.js (.light-pool below) instead. */
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
 ::view-transition-group(root){animation-duration:1.05s}
 html[data-vt="on"]::view-transition-new(root),
 html[data-vt="off"]::view-transition-old(root){
-  -webkit-mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),#000 calc(var(--vtr) - 140px),transparent var(--vtr));
-  mask-image:radial-gradient(circle at var(--vt-x) var(--vt-y),#000 calc(var(--vtr) - 140px),transparent var(--vtr))}
-html[data-vt="on"]::view-transition-new(root){z-index:2;animation:vtPool 1.05s cubic-bezier(.33,0,.15,1) both}
-html[data-vt="off"]::view-transition-old(root){z-index:2;animation:vtPool .85s cubic-bezier(.55,0,.75,.2) reverse both}
-@keyframes vtPool{from{--vtr:0px}to{--vtr:var(--vt-r)}}
+  -webkit-mask-image:radial-gradient(closest-side,#000 62%,rgba(0,0,0,.55) 80%,transparent);
+  mask-image:radial-gradient(closest-side,#000 62%,rgba(0,0,0,.55) 80%,transparent);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+html[data-vt="on"]::view-transition-new(root){z-index:2;animation:vtGrow 1.05s cubic-bezier(.33,0,.15,1) both}
+html[data-vt="off"]::view-transition-old(root){z-index:2;animation:vtShrink .85s cubic-bezier(.25,.8,.45,1) both}
 /* the cord is its own layer, always live and always on top, so the bell never
    shows a frozen ghost of itself while the light moves */
+/* the non-Chromium light (script.js lightPool): the dark room as a layer with a hole at the bell */
+.light-pool{position:fixed;inset:0;z-index:44;pointer-events:none;background:rgb(14 13 11);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+/* the lamp's warm-up (light on) and afterglow (light off), script.js lampGlow() */
+.lamp-glow{position:fixed;inset:0;pointer-events:none;z-index:44}
+.lamp-glow.warm{background:#ffcf98;mix-blend-mode:multiply;animation:lampWarm 1.5s cubic-bezier(.25,0,.2,1) both}
+.lamp-glow.after{mix-blend-mode:screen;
+  background:radial-gradient(circle at var(--vt-x,48px) var(--vt-y,48px),rgba(255,196,130,.26),rgba(255,170,100,.1) 16vmax,rgba(255,160,90,0) 42vmax);
+  animation:lampAfter 1.8s cubic-bezier(.3,0,.25,1) both}
+@keyframes lampWarm{from{opacity:.36}to{opacity:0}}
+@keyframes lampAfter{0%{opacity:0}18%{opacity:1}100%{opacity:0}}
 #cord{view-transition-name:cord}
 ::view-transition-old(cord){display:none}
 ::view-transition-new(cord){animation:none}
@@ -168,6 +186,66 @@ a:hover{color:rgb(var(--ink-dim))}
   background:rgb(var(--ink) / .75);transform:scaleX(0);transform-origin:0 50%;
   transition:transform .34s cubic-bezier(.22,1,.36,1)}
 #nav .nav-links a:hover::after{transform:scaleX(1)}
+/* ---------- DAYBREAK: the theme switch (theme-toggle.js) ----------
+   Replaced the pull cord 2026-12-09. Words RIGHT, object LEFT still holds: it
+   sits where the cord hung, and it is part of #nav-inner, so it fades with the
+   words as the hero leaves and returns with them.
+   Drawn at its design size (132x56) inside .tt-track and scaled down as one
+   piece, so every inner measurement below stays in those round numbers.
+   The knob IS the sky's body: a matte sun whose eclipse (a MASK, never a
+   sky-coloured disc laid over it, so there is no seam) closes it to a crescent.
+   Matte throughout — no specular catch, the cord's lesson. Stars glint slowly
+   (5-7s), nothing near a flicker rate. */
+@property --tt-ex{syntax:'<length>';inherits:true;initial-value:82px}
+@property --tt-ey{syntax:'<length>';inherits:true;initial-value:-34px}
+#theme-toggle{--s:.56;all:unset;box-sizing:border-box;position:absolute;left:56px;top:50%;
+  width:calc(132px * var(--s));height:calc(56px * var(--s));margin-top:calc(-28px * var(--s));
+  border-radius:999px;cursor:pointer;pointer-events:auto;touch-action:pan-y;
+  -webkit-tap-highlight-color:transparent;animation:navIn .7s cubic-bezier(.16,1,.3,1) .55s backwards}
+#theme-toggle:focus-visible{outline:2px solid rgb(var(--ink) / .55);outline-offset:5px}
+#nav.gone #theme-toggle{visibility:hidden}
+#theme-toggle[hidden]{display:none}
+.tt-track{position:absolute;left:0;top:0;width:132px;height:56px;border-radius:28px;overflow:hidden;isolation:isolate;
+  transform:scale(var(--s));transform-origin:0 0;
+  background:linear-gradient(180deg,#9cc0dc 0%,#c9d7e0 55%,#f1d8bb 100%);
+  box-shadow:inset 0 3px 8px rgb(0 0 0 / .22),inset 0 -1px 1px rgb(255 255 255 / .35),0 8px 22px -12px rgb(var(--shade) / .45)}
+.tt-track > span{position:absolute}
+.tt-night{inset:0;background:radial-gradient(120% 140% at 15% 0%,#2a2f52 0%,#151827 55%,#0d0f19 100%);
+  opacity:0;transition:opacity .7s cubic-bezier(.4,0,.2,1)}
+.tt-cloud{background:#fff;border-radius:20px;opacity:.92;transition:transform .7s cubic-bezier(.4,0,.2,1),opacity .5s}
+.tt-c1{width:46px;height:18px;right:-6px;bottom:4px;box-shadow:-18px 6px 0 2px #fff,14px -6px 0 -2px #fff}
+.tt-c2{width:30px;height:12px;right:36px;bottom:-2px;opacity:.7;box-shadow:-12px 3px 0 0 rgb(255 255 255 / .9)}
+.tt-star{width:2px;height:2px;border-radius:50%;background:#fff;opacity:0;transform:scale(.2);
+  transition:opacity .5s cubic-bezier(.4,0,.2,1),transform .5s cubic-bezier(.5,1.55,.45,1)}
+.tt-knob{left:6px;top:6px;width:44px;height:44px;border-radius:50%;z-index:2;
+  transition:transform .62s cubic-bezier(.5,1.55,.45,1)}
+/* soft halo rings, clipped by the track */
+.tt-knob::before{content:"";position:absolute;inset:0;border-radius:50%;
+  box-shadow:0 0 0 9px rgb(255 255 255 / .16),0 0 0 18px rgb(255 255 255 / .10),0 0 0 27px rgb(255 255 255 / .06);
+  transition:box-shadow .7s}
+.tt-orb{position:absolute;inset:0;border-radius:50%;--er:17px;filter:drop-shadow(0 3px 5px rgb(0 0 0 / .28));
+  -webkit-mask:radial-gradient(circle at var(--tt-ex) var(--tt-ey),transparent calc(var(--er) - .6px),#000 var(--er));
+          mask:radial-gradient(circle at var(--tt-ex) var(--tt-ey),transparent calc(var(--er) - .6px),#000 var(--er));
+  transition:--tt-ex .7s cubic-bezier(.4,0,.2,1),--tt-ey .7s cubic-bezier(.4,0,.2,1)}
+.tt-sun,.tt-moon{position:absolute;inset:0;border-radius:50%;transition:opacity .6s cubic-bezier(.4,0,.2,1)}
+.tt-sun{background:radial-gradient(circle at 38% 34%,#ffd88c 0%,#f7b54b 55%,#ea9330 100%);
+  box-shadow:inset -3px -4px 7px rgb(160 80 10 / .25)}
+.tt-moon{opacity:0;background:radial-gradient(circle at 38% 34%,#f6f2e8 0%,#e0d9c8 70%,#cbc3b0 100%);
+  box-shadow:inset -3px -4px 7px rgb(80 70 50 / .25)}
+.tt-orb i{position:absolute;border-radius:50%;background:rgb(120 112 98 / .28);opacity:0;transition:opacity .5s .25s}
+:root[data-theme="dark"] .tt-night{opacity:1}
+:root[data-theme="dark"] .tt-knob{transform:translateX(76px)}
+:root[data-theme="dark"] .tt-knob::before{box-shadow:0 0 0 9px rgb(160 170 255 / .07),0 0 0 18px rgb(160 170 255 / .045),0 0 0 27px rgb(160 170 255 / .025)}
+:root[data-theme="dark"] .tt-orb{--tt-ex:31px;--tt-ey:12px}
+:root[data-theme="dark"] .tt-sun{opacity:0}
+:root[data-theme="dark"] .tt-moon,:root[data-theme="dark"] .tt-orb i{opacity:1}
+:root[data-theme="dark"] .tt-cloud{transform:translateY(34px);opacity:0}
+:root[data-theme="dark"] .tt-star{opacity:var(--o,.9);transform:scale(1);animation:ttGlint var(--d,5s) ease-in-out var(--dl,0s) infinite}
+#nav.gone .tt-star{animation-play-state:paused}
+@keyframes ttGlint{50%{opacity:calc(var(--o,.9) * .45)}}
+/* mid-drag the knob follows the finger with no lag */
+#theme-toggle.dragging .tt-knob{transition:none}
+
 /* entrance: they arrive after the name has landed, staggered left to right */
 @keyframes navIn{from{opacity:0;transform:translateY(-7px)}to{opacity:1;transform:none}}
 #nav .nav-links a{animation:navIn .7s cubic-bezier(.16,1,.3,1) backwards}
@@ -330,14 +408,46 @@ html[data-vt="case"]::view-transition-new(root){animation:caseFade .42s ease bot
    expensive idle layer on the site. */
 .hero-fixed.gone{visibility:hidden}
 .hero-fixed:not(.gone) .hero-inner{will-change:transform,opacity}
-.hero-inner{position:absolute;inset:0;transform-origin:50% 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px;text-align:center}
+.hero-inner{position:absolute;inset:0;transform-origin:50% 50%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 var(--hero-pad,24px);text-align:center}
 .hero-content{width:100%;display:flex;flex-direction:column;align-items:center}
 .hero-name-wrap{position:relative;display:inline-block}
 /* invisible but still laid out: it fixes the type metrics, gives the WebGL
    pass a DOM rect to rasterize the name into, and anchors .hero-tag */
-.hero-name-measure{position:relative;display:block;margin:0;color:transparent;user-select:none;-webkit-user-select:none;font-weight:600;letter-spacing:-.07em;line-height:1;white-space:nowrap;font-size:clamp(72px,19vw,320px)}
+/* THE <h1> IS THE FALLBACK, NOT A MEASURING TAPE (2026-12-09).
+   This element exists so hero-bulge.js can measure the real font at the real
+   size, and the name you normally see is a GPU texture drawn over it — so it
+   used to be `color:transparent` unconditionally. That meant WebGL being
+   refused, the three.js CDN being unreachable, iOS reclaiming the context, or
+   a device too weak to be given the effect at all, each produced a hero with
+   NO NAME ON IT. Now the visible <h1> is the default and `html.herogl` — set
+   by hero-bulge.js at parse time, removed by every path in it that gives up —
+   is what hides it. No flash either way. */
+/* THE FALLBACK HAS TO FIT BY ITSELF.
+   hero-bulge.js writes an inline font-size here (computeFontSize), fitted to
+   the measured glyph advance and with headroom reserved for the bulge's
+   perspective magnification — so the CSS size was never the one you saw, and
+   `clamp(72px,19vw,320px)` was free to be wrong. The moment the <h1> became
+   the visible fallback it stopped being free: at 19vw "Ekaansh Jain" ran off
+   both edges, and the 72px floor overflowed a 320px phone outright.
+   5.24 is this name's own width at weight 600 with -.07em tracking, in ems,
+   measured in the browser. Dividing the content box by it is the same fit
+   computeFontSize does, minus the perspective headroom the DOM does not need;
+   .99 is the same hair of slack. If the NAME or the tracking ever changes,
+   re-measure it — this number belongs to those twelve characters. */
+.hero-name-measure{position:relative;display:block;margin:0;color:rgb(var(--ink));user-select:none;-webkit-user-select:none;font-weight:600;letter-spacing:-.07em;line-height:1;white-space:nowrap;
+  font-size:min(320px,calc((100vw - 2 * var(--hero-pad,24px)) * .99 / 5.24))}
 /* the bulge plane spans the whole hero, so the dome can reach past the
    glyph edges and the cursor drives it from anywhere on screen */
+/* ...and where the browser can measure the box for us, use that instead:
+   100vw includes the classic scrollbar Windows still paints, which the
+   formula above has to leave slack for. `cqi` is the content box itself, so
+   the fit is exact and the slack can go. The vw version above stays as the
+   fallback for anything without container queries. */
+@supports (font-size:1cqi){
+  .hero-content{container-type:inline-size}
+  .hero-name-measure{font-size:min(320px,18.89cqi)}
+}
+html.herogl .hero-name-measure{color:transparent}
 .hero-gl{position:absolute;inset:0;z-index:0;pointer-events:none}
 .hero-content{position:relative;z-index:1}
 /* staggered to land just after the name's letters converge (see hero-bulge.js).
@@ -409,7 +519,23 @@ body.hero-in .hero-tag{opacity:1;transform:none}
   transition:color .35s cubic-bezier(.16,1,.3,1),background-size .45s cubic-bezier(.16,1,.3,1)
 }
 .exp-term.active{color:rgb(var(--ink));background-size:100% 1px,100% 1px}
-.exp-term:not(.active):hover{color:rgb(var(--ink) / .92);background-size:35% 1px,100% 1px}
+@media (hover:hover){
+  .exp-term:not(.active):hover{color:rgb(var(--ink) / .92);background-size:35% 1px,100% 1px}
+}
+
+/* THE PHONE READS THIS SECTION, IT DOES NOT POINT AT IT.
+   Six ruled phrases inside a seven-line paragraph read as a wall of links,
+   and a tap-and-hold shows a term's rule for as long as the finger rests on
+   it. So on a touch screen only the open entry keeps its underline — the
+   terms are already a full two steps darker than the copy around them, which
+   is signal enough — and a line says outright what to do, the same way the
+   keyboard's caption does. */
+.exp-hint{display:none}
+@media (hover:none){
+  .exp-term{background-size:0 1px,0 1px;-webkit-tap-highlight-color:transparent}
+  .exp-hint{display:block;margin-top:20px;font-size:13px;letter-spacing:.015em;
+    line-height:1;color:rgb(var(--ink) / .38)}
+}
 
 /* a small mac-window card, reusing the same visual language as the Projects
    carousel window (border, radius, traffic-light dots, shadow) so this reads
@@ -574,53 +700,93 @@ body.hero-in .hero-tag{opacity:1;transform:none}
      lifts it off the painting without a box or an outline */
   font-weight:500;text-shadow:0 0 18px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .6);will-change:clip-path,opacity}
 
-/* ---------- the phone's Projects: a swipe deck ----------
-   (2026-12-08) Not a narrower carousel — a different object. The pinned
-   version put a 2560x1440 desktop dashboard inside a ~340px window and spent
-   335vh of scroll-jack getting through five of them; neither the screenshot
-   nor the title was readable, and a flick ate three projects. This is one
-   plain screen: a native `scroll-snap-type: x mandatory` strip of cards, each
-   one the site's own window chrome over a readable shot, with the title and
-   one-line summary. Snap on a horizontal
-   strip runs on the compositor and needs no scroll handler at all.
+/* ---------- the phone's Projects: one project per screen ----------
+   Rewritten 2026-12-09. The 2026-12-08 version was a horizontal snap strip
+   of 84vw cards and it looked wrong for one reason styling could not reach:
+   the card showed a 2560px desktop mockup in ~327 CSS pixels, which is 0.13
+   scale, which is grey mush — and it put real window chrome around it, so
+   the layout was promising a screenshot it could not deliver. It also asked
+   for a sideways gesture inside a vertical page and then had to caption
+   itself "Swipe", which is a layout admitting defeat.
+
+   A STACKED DECK: one project on screen at a time.
+
+   Every card is its own `position:sticky; top:0; height:100svh` slot, all of
+   them siblings inside .deck-list. Slot 1 pins at the top of the viewport and
+   STAYS pinned -- its containing block is the whole five-screen list -- so
+   slot 2 rises out of the bottom and travels up over it, then pins in the
+   same place, and so on. That is the entire mechanism: no scroll-driven
+   animations (Safari and Firefox are still catching up), no JS positioning,
+   no transform on anything that is not composited.
+
+   The one thing JS does is write --p on each card: 0 when it is the card you
+   are reading, 1 when the next one has fully covered it (see updateDeck in
+   script.js). --p shrinks the covered card to .93 and veils it in page
+   colour, so it visibly sinks back into the stack rather than just being
+   hidden. Its shadow stays outside the veil and rings the current card, which
+   is what makes the pile read as a pile.
+
+   THE WHOLE SCREENSHOT, NEVER A CROP. A zoomed 4:5 crop was tried and failed
+   outright: a desktop UI needs roughly 4x magnification before its type reads
+   at 343px, which left one clause of one sentence, clipped at both ends,
+   floating in white. These mockups are composed well enough to survive being
+   small, so the shot is aspect-ratio 16/9 over sources that are exactly 16/9
+   -- `cover` has nothing left to crop. Detail is the case study's job.
+
    Hidden above 640px; the carousel is hidden below it. */
 .proj-deck{display:none}
-.deck-strip{display:flex;gap:16px;overflow-x:auto;overflow-y:hidden;
-  scroll-snap-type:x mandatory;scroll-behavior:smooth;
-  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
-  scrollbar-width:none;padding:2px 24px 4px;margin:0 -24px}
-.deck-strip::-webkit-scrollbar{display:none}
-.deck-card{flex:0 0 min(84vw,420px);scroll-snap-align:center;scroll-snap-stop:always;
-  cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y}
-.deck-win{border-radius:11px;overflow:hidden;border:1px solid rgb(var(--ink) / .12);
-  background:rgb(var(--surface));
-  box-shadow:0 1px 2px rgb(var(--shade) / .12),0 12px 26px -12px rgb(var(--shade) / .4),
-             0 34px 60px -30px rgb(var(--shade) / .45);
+.deck-list{display:block;width:100%}
+
+.pcard{position:sticky;top:0;height:100svh;display:flex;
+  align-items:center;justify-content:center;padding:0 16px}
+
+/* the opaque panel. Everything lives inside it, the index included, so the
+   card is one object and not a stack of loose parts on the page ground --
+   that looseness is what read as clutter when two of them were on screen. */
+.pcard-face{position:relative;width:100%;max-width:520px;
+  display:flex;flex-direction:column;
+  border-radius:18px;overflow:hidden;background:rgb(var(--surface));
+  border:1px solid rgb(var(--ink) / .1);
+  box-shadow:0 2px 3px rgb(var(--shade) / .07),
+             0 20px 40px -18px rgb(var(--shade) / .32),
+             0 54px 90px -44px rgb(var(--shade) / .42);
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+  /* the `scale` property, not transform: :active presses the card with a
+     transform and one property cannot hold both -- these two compose */
+  scale:calc(1 - .09 * var(--p,0));
   transition:transform .35s cubic-bezier(.16,1,.3,1)}
-.deck-card:active .deck-win{transform:scale(.985)}
-.deck-win .macwin-bar{height:30px;padding:0 11px;gap:6px}
-.deck-win .dot{width:9px;height:9px;cursor:default}
-.deck-win .macwin-slug{font-size:10.5px}
-.deck-win .macwin-spacer{width:33px}
-.deck-shot{aspect-ratio:16/9;background-image:var(--shot);background-color:rgb(var(--surface));
-  background-size:cover;background-position:50% 0;background-repeat:no-repeat}
-.deck-title{margin:16px 0 0;font-size:19px;font-weight:600;letter-spacing:-.025em;
-  line-height:1.26;color:rgb(var(--ink) / .95);
-  text-shadow:0 0 16px rgb(var(--paper) / .85),0 0 4px rgb(var(--paper) / .7)}
-.deck-sum{margin:9px 0 0;font-size:15px;line-height:1.52;color:rgb(var(--ink) / .66);
-  text-shadow:0 0 14px rgb(var(--paper) / .8),0 0 4px rgb(var(--paper) / .6)}
-.deck-foot{margin-top:14px;display:flex;align-items:baseline;justify-content:flex-end;gap:14px}
-.deck-cta{flex:none;font-size:13.5px;font-weight:500;color:rgb(var(--ink) / .85);
-  text-shadow:0 0 12px rgb(var(--paper) / .85)}
-.deck-cta i{font-style:normal;display:inline-block;margin-left:3px}
-.deck-dots{display:flex;justify-content:center;gap:7px;margin-top:26px}
-.deck-dot{width:26px;height:22px;padding:0;border:0;background:none;cursor:pointer;
-  -webkit-tap-highlight-color:transparent;position:relative}
-.deck-dot::after{content:'';position:absolute;inset:50% 0 auto;height:2px;border-radius:2px;
-  background:rgb(var(--ink) / .18);transition:background .3s cubic-bezier(.16,1,.3,1)}
-.deck-dot.on::after{background:rgb(var(--ink) / .62)}
-.deck-hint{margin-top:14px;text-align:center;font-size:12px;letter-spacing:.01em;
-  color:rgb(var(--ink) / .36);text-shadow:0 0 12px rgb(var(--paper) / .8)}
+.pcard-face:active{transform:scale(.985)}
+.pcard-face:focus-visible{outline:2px solid rgb(var(--ink) / .5);outline-offset:6px}
+/* page colour, not black: the card recedes into the paper, it does not go
+   into shadow */
+.pcard-face::after{content:'';position:absolute;inset:0;pointer-events:none;
+  background:rgb(var(--paper));opacity:calc(var(--p,0) * .62)}
+
+.pcard-face .macwin-bar{flex:none;height:40px;padding:0 14px;gap:7px}
+.pcard-face .dot{width:10px;height:10px;cursor:default}
+.pcard-face .macwin-slug{font-size:11.5px}
+/* 01/05 rides in the title bar. On its own line above the card it was a
+   second thing competing with the project name for the first glance. */
+.pcard-n{flex:none;min-width:42px;text-align:right;font-size:11px;font-weight:500;
+  letter-spacing:.06em;color:rgb(var(--ink) / .4);font-variant-numeric:tabular-nums}
+.pcard-n i{font-style:normal;opacity:.55}
+
+.pcard-main{display:flex;flex-direction:column;min-height:0}
+.pcard-shot{width:100%;aspect-ratio:16 / 9;background-color:rgb(var(--surface));
+  background-image:var(--shot-sm,var(--shot));
+  background-size:cover;background-position:50% 50%;background-repeat:no-repeat;
+  border-bottom:1px solid rgb(var(--ink) / .07)}
+
+.pcard-body{display:flex;flex-direction:column;padding:22px 20px 26px}
+.pcard-title{margin:0;font-size:24px;font-weight:600;letter-spacing:-.03em;
+  line-height:1.16;text-wrap:balance;color:rgb(var(--ink) / .96)}
+.pcard-sum{margin:10px 0 0;font-size:16px;line-height:1.5;color:rgb(var(--ink) / .62);
+  text-wrap:pretty}
+.pcard-cta{margin-top:18px;align-self:flex-start;font-size:14.5px;font-weight:500;
+  color:rgb(var(--ink) / .88);border-bottom:1px solid rgb(var(--ink) / .28);padding-bottom:3px}
+.pcard-cta i{font-style:normal;display:inline-block;margin-left:5px}
+
+@media (prefers-reduced-motion:reduce){.pcard-face{scale:1}}
 
 /* ---------- match cut: Experience window -> Projects window ----------
    Both sections show the same object — a mac window with three dots. Until now
@@ -860,6 +1026,13 @@ body.hero-in .hero-tag{opacity:1;transform:none}
    missing, the ordinary cross-fade is what you see */
 .art-brush{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);display:block}
 .art-plate.brush::before,.art-plate.brush .art-soft{display:none}
+/* wet paint (wet-paint.js): a WebGL copy of the plate's own picture, moved
+   into whichever plate is showing. Above the two image layers, below the
+   ::after veil, so the veil and the plate's opacity apply to it unchanged.
+   Invisible at rest; it only exists on screen while the paint is moving. */
+.art-wet{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);display:block;
+  opacity:0;transition:opacity .35s ease}
+.art-wet.live{opacity:var(--f,1);transition-duration:.12s}
 
 /* ---------- placards ----------
    The paintings are hung, so they are labelled the way a gallery labels them:
@@ -958,7 +1131,12 @@ html.at-end,html.at-end body{background:#393c38}
 .contact-link{display:flex;flex-direction:column;align-items:flex-end;text-align:right;--p:0;opacity:var(--p);transform:translateY(calc(30px * (1 - var(--p))));transition:opacity .12s linear,transform .12s linear,translate .3s cubic-bezier(.22,1,.36,1)}
 .contact-link-name{font-size:clamp(17px,1.7vw,22px);letter-spacing:-.02em;color:#f4f2ee;background-image:linear-gradient(#f4f2ee,#f4f2ee);background-size:0 1px;background-repeat:no-repeat;background-position:100% 100%;padding-bottom:3px;transition:background-size .38s cubic-bezier(.16,1,.3,1),opacity .38s}
 .contact-link:hover .contact-link-name{background-size:100% 1px}
-.contact-link-note{font-size:12px;letter-spacing:.04em;color:rgba(244,242,238,.58);margin-top:3px;transition:opacity .38s}
+/* .58 -> .68 (2026-12-09). Measured where this line actually sits: 81% down
+   the scene, where the veil over the painting is ~.44 and the water under it
+   is mid-grey. At .58 the note came out around 3.9:1 against that — under
+   4.5:1 for 12px type, and visibly so on a phone, where the sunrise is
+   cropped to its darker left. .68 reads ~4.7:1 and is still a whisper. */
+.contact-link-note{font-size:12px;letter-spacing:.04em;color:rgba(244,242,238,.68);margin-top:3px;transition:opacity .38s}
 .footer-row{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:baseline;padding:16px 56px 22px;gap:24px;--p:0;opacity:var(--p);transition:opacity .12s linear}
 .footer-note{font-size:12.5px;color:rgba(244,242,238,.68)}
 
@@ -971,9 +1149,30 @@ html.at-end,html.at-end body{background:#393c38}
    the choice is made HERE rather than in JS so a rotation across the
    breakpoint costs nothing. ~33 MP -> ~7 MP.
    `--shot-sm` is written alongside `--shot` by setShot() in script.js. */
+
+/* ---------- WEBP FOR THE FULL-SIZE ART (2026-12-09) ----------
+   Same mechanism and the same reasoning as the phone block further down (see
+   the long @supports note there for why a feature query and not a fallback
+   declaration). The saving is smaller here — 2.6 MB to 1.8 MB rather than a
+   third — because these files were already encoded at a lower quality per
+   pixel than the -sm ones were. It changes nothing about DECODED size or
+   about what the compositor does; it is bytes on the wire only.
+   This sits BEFORE the max-width:820px rules on purpose: the phone's smaller
+   files must still win below that width, and they do, by coming later. */
+@supports (background-image: image-set(url("uploads/turner-norham-graded.webp") type("image/webp"))){
+  .art-plate[data-art-for="experience"]{--img:image-set(url('uploads/monet-the-magpie-graded.webp') type('image/webp'),url('uploads/monet-the-magpie-graded.jpg') type('image/jpeg'))}
+  .art-plate[data-art-for="projects"]{--img:image-set(url('uploads/monet-snow-argenteuil-graded.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded.jpg') type('image/jpeg'))}
+  .art-plate[data-art-for="stack"]{--img:image-set(url('uploads/turner-norham-graded.webp') type('image/webp'),url('uploads/turner-norham-graded.jpg') type('image/jpeg'))}
+  .contact-art::before{background-image:var(--sunrise,image-set(url('uploads/impression-sunrise-graded.webp') type('image/webp'),url('uploads/impression-sunrise-graded.jpg') type('image/jpeg')))}
+  :root[data-theme="dark"] .art-plate[data-art-for="experience"]{--img:image-set(url('uploads/monet-the-magpie-graded-dark.webp') type('image/webp'),url('uploads/monet-the-magpie-graded-dark.jpg') type('image/jpeg'))}
+  :root[data-theme="dark"] .art-plate[data-art-for="projects"]{--img:image-set(url('uploads/monet-snow-argenteuil-graded-dark.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded-dark.jpg') type('image/jpeg'))}
+  :root[data-theme="dark"] .art-plate[data-art-for="stack"]{--img:image-set(url('uploads/turner-norham-graded-dark.webp') type('image/webp'),url('uploads/turner-norham-graded-dark.jpg') type('image/jpeg'))}
+  :root[data-theme="dark"] .contact-art{--sunrise:image-set(url('uploads/impression-sunrise-graded-dark.webp') type('image/webp'),url('uploads/impression-sunrise-graded-dark.jpg') type('image/jpeg'))}
+}
+
 @media (max-width:820px){
   .case-next-shot.shot,.dock-app-shot,.panel.shot,#case-hero.shot,
-  .matchcut-to,.deck-shot{background-image:var(--shot-sm,var(--shot))}
+  .matchcut-to{background-image:var(--shot-sm,var(--shot))}
   .art-plate[data-art-for="experience"]{--img:url('uploads/monet-the-magpie-graded-sm.jpg')}
   .art-plate[data-art-for="projects"]{--img:url('uploads/monet-snow-argenteuil-graded-sm.jpg')}
   .art-plate[data-art-for="stack"]{--img:url('uploads/turner-norham-graded-sm.jpg')}
@@ -985,6 +1184,37 @@ html.at-end,html.at-end body{background:#393c38}
   /* the case overlay's own backdrop, loaded the moment a case opens */
   .case-stage-art{background-image:url('uploads/monet-snow-argenteuil-graded-sm.jpg')}
   html[data-theme="dark"] .case-stage-art{background-image:url('uploads/monet-snow-argenteuil-graded-dark-sm.jpg')}
+}
+
+/* ---------- WEBP FOR THE PHONE-SIZED ART (2026-12-09) ----------
+   These eight paintings were 1.95 MB of JPEG on a phone's first visit. The
+   same files as WebP at q78 are 645 KB — a third — and an impressionist
+   painting at 30-70% opacity under a veil is the last image on earth where
+   that difference is visible. The crops and the small screenshots come along
+   for the same reason.
+
+   WHY @supports AND NOT A FALLBACK INSIDE THE CUSTOM PROPERTY: the usual
+   two-declaration trick does not work here. A custom property accepts almost
+   any token stream as valid at parse time, so an `image-set()` second
+   declaration ALWAYS wins — even in a browser that cannot use it, where
+   `background-image: var(--img)` would then compute to nothing and the
+   painting would simply not be there. The feature query is the only safe
+   gate. Its cost is Safari 14-16, which can decode WebP but only speaks
+   `-webkit-image-set` without `type()`: those get the JPEG. That is the
+   right way round — a slightly heavier page beats a blank one. */
+@supports (background-image: image-set(url("uploads/turner-norham-graded-sm.webp") type("image/webp"))){
+  @media (max-width:820px){
+    .art-plate[data-art-for="experience"]{--img:image-set(url('uploads/monet-the-magpie-graded-sm.webp') type('image/webp'),url('uploads/monet-the-magpie-graded-sm.jpg') type('image/jpeg'))}
+    .art-plate[data-art-for="projects"]{--img:image-set(url('uploads/monet-snow-argenteuil-graded-sm.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded-sm.jpg') type('image/jpeg'))}
+    .art-plate[data-art-for="stack"]{--img:image-set(url('uploads/turner-norham-graded-sm.webp') type('image/webp'),url('uploads/turner-norham-graded-sm.jpg') type('image/jpeg'))}
+    .contact-art::before{background-image:var(--sunrise,image-set(url('uploads/impression-sunrise-graded-sm.webp') type('image/webp'),url('uploads/impression-sunrise-graded-sm.jpg') type('image/jpeg')))}
+    :root[data-theme="dark"] .art-plate[data-art-for="experience"]{--img:image-set(url('uploads/monet-the-magpie-graded-dark-sm.webp') type('image/webp'),url('uploads/monet-the-magpie-graded-dark-sm.jpg') type('image/jpeg'))}
+    :root[data-theme="dark"] .art-plate[data-art-for="projects"]{--img:image-set(url('uploads/monet-snow-argenteuil-graded-dark-sm.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded-dark-sm.jpg') type('image/jpeg'))}
+    :root[data-theme="dark"] .art-plate[data-art-for="stack"]{--img:image-set(url('uploads/turner-norham-graded-dark-sm.webp') type('image/webp'),url('uploads/turner-norham-graded-dark-sm.jpg') type('image/jpeg'))}
+    :root[data-theme="dark"] .contact-art{--sunrise:image-set(url('uploads/impression-sunrise-graded-dark-sm.webp') type('image/webp'),url('uploads/impression-sunrise-graded-dark-sm.jpg') type('image/jpeg'))}
+    .case-stage-art{background-image:image-set(url('uploads/monet-snow-argenteuil-graded-sm.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded-sm.jpg') type('image/jpeg'))}
+    html[data-theme="dark"] .case-stage-art{background-image:image-set(url('uploads/monet-snow-argenteuil-graded-dark-sm.webp') type('image/webp'),url('uploads/monet-snow-argenteuil-graded-dark-sm.jpg') type('image/jpeg'))}
+  }
 }
 
 /* ---------- phones ----------
@@ -1014,6 +1244,7 @@ html.at-end,html.at-end body{background:#393c38}
   #nav .nav-links a::after{display:none}
   .dl-arrow{margin-left:.2em}
   #cord{left:-46px}
+  #theme-toggle{left:20px;top:18px;margin-top:0}
 
   /* --- shared section frame --- */
   .section-stage,.projects-pin{padding-left:24px;padding-right:24px}
@@ -1024,7 +1255,7 @@ html.at-end,html.at-end body{background:#393c38}
   .label-rail{font-size:12.5px;letter-spacing:.01em}
 
   /* --- hero --- */
-  .hero-inner{padding:0 20px}
+  .hero-inner{--hero-pad:20px}
   .hero-spacer{height:100svh;min-height:520px}
 
   /* --- experience --- */
@@ -1035,13 +1266,16 @@ html.at-end,html.at-end body{background:#393c38}
   .exp-meta-text{font-size:14.5px;line-height:1.6}
   .exp-meta-note{font-size:15px;padding-top:14px}
 
-  /* --- projects: the carousel is replaced outright by the swipe deck --- */
-  .projects-pin{height:auto;min-height:100vh;min-height:100svh;display:flex;
-    align-items:center;scroll-snap-align:none;scroll-snap-stop:normal;
-    padding-top:96px;padding-bottom:76px}
+  /* --- projects: the carousel is replaced outright by the card stack ---
+     `height:auto` and `align-items:flex-start`: the pin is now as tall as its
+     five full-screen cards, so centring it would leave half a screen of
+     nothing above the first one — which is exactly what it did. */
+  .projects-pin{height:auto;min-height:0;display:flex;align-items:flex-start;
+    scroll-snap-align:none;scroll-snap-stop:normal;
+    padding-top:96px;padding-bottom:0}
   .projects-sticky,#dock,.matchcut{display:none!important}
-  .proj-deck{display:block;width:100%}
-  .deck-rail{margin-bottom:26px}
+  .proj-deck{display:block;width:auto;margin:0 -24px}
+  .deck-rail{margin-bottom:22px;padding:0 24px}
 
   /* --- stack: the board has to fit above the fold, caption included --- */
   .stack-wrap{gap:0}
@@ -1087,7 +1321,18 @@ html.at-end,html.at-end body{background:#393c38}
   .stack-runway{height:250svh}
   .stack-runway > #stack{position:sticky;top:0}
   .tech-keyboard-el{height:min(74svh,300px)}
-  .deck-card{flex-basis:min(52vw,380px)}
+  /* a landscape phone is ~375px tall: the column card does not fit, so the
+     shot and the words sit side by side under the same title bar */
+  .pcard{padding:0 20px}
+  .pcard-main{flex-direction:row}
+  /* flex-start, not the default stretch: a stretched item's height is forced
+     by the row and aspect-ratio loses, which would crop the shot again */
+  .pcard-shot{width:52%;flex:none;align-self:flex-start;border-bottom:0;
+    border-right:1px solid rgb(var(--ink) / .07)}
+  .pcard-body{flex:1;min-width:0;justify-content:center;padding:16px 18px 18px}
+  .pcard-title{font-size:19px}
+  .pcard-sum{font-size:14px;margin-top:8px}
+  .pcard-cta{margin-top:12px}
 }
 
 /* the cord belongs to the page, not to a case: it would hang over the case's top bar */
@@ -1151,3 +1396,107 @@ html.ink-window .hero-fixed{z-index:2;pointer-events:none}
   opacity:0;scale:.85;transform-origin:0 0;transition:opacity .2s cubic-bezier(.16,1,.3,1),scale .3s cubic-bezier(.16,1,.3,1)}
 .hover-pill i{font-style:normal;opacity:.7}
 .hover-pill.on{opacity:1;scale:1}
+
+/* ================= STACK WITHOUT A BOARD =================
+   The 3D keyboard is WebGL and WebGL is conditional (see capability.js): the
+   context can be refused, reclaimed by iOS mid-session, or never asked for on
+   a device that cannot afford it, and the CDN that carries three.js can be
+   unreachable. In every one of those cases Stack used to be an empty box.
+   The list in index.html is the section's real content; it stands down the
+   moment the board is actually on screen. */
+/* HIDDEN BY DEFAULT, deliberately: the board takes a moment to boot (it waits
+   for Stack to come within a screen) and a list of chips flashing up before
+   it every single visit would be a worse bug than the one this fixes. It
+   appears only once something has actually declared the board gone. */
+.stack-fallback{display:none;flex-wrap:wrap;justify-content:center;gap:10px 12px;
+  margin:0;padding:0 0 4px;list-style:none;max-width:680px;align-self:center}
+.stack-fallback li{font-size:14px;line-height:1;letter-spacing:-.01em;
+  color:rgb(var(--ink) / .72);padding:9px 14px;border-radius:999px;
+  border:1px solid rgb(var(--ink) / .14);background:rgb(var(--surface) / .5)}
+tech-keyboard.gl-gone{display:none}
+tech-keyboard.gl-gone ~ .stack-fallback{display:flex}
+/* with no board there is no key to press, so the prompt would be a lie */
+tech-keyboard.gl-gone ~ .stack-caption{visibility:hidden}
+
+/* ================= DEVICE TIERS =================
+   capability.js puts .tier-low / .tier-mid / .tier-high on <html> before the
+   first paint, and may demote (never promote) later from measured frame
+   times. What follows is what the PAGE gives up; the WebGL modules make their
+   own cuts in their own files.
+
+   The rule behind every one of these: take away COST, not COMPOSITION. A tier
+   never moves anything, never changes a colour and never removes a section.
+   Every painting still hangs where it hung; it simply stops being two
+   full-viewport GPU layers cross-fading. */
+
+/* --- low --- */
+/* THE FOCUS-PULL IS THE EXPENSIVE PART OF A PAINTING, NOT THE PAINTING.
+   Each plate is normally two stacked full-viewport layers — a sharp copy and
+   a soft copy — cross-faded on --f. At dpr 3 that is ~11 MB of GPU texture
+   each, and at a section boundary two plates are live at once: ~44 MB of
+   promoted layers on a phone, which is the memory pressure that makes iOS
+   start reclaiming the WebGL contexts in the first place. On `low` the soft
+   copy goes and the painting is simply always in focus. Nothing moves. */
+html.tier-low .art-soft,
+html.tier-low .contact-soft{display:none}
+/* ...and with one layer per plate there is nothing to cross-fade, so there is
+   nothing worth promoting either. `will-change` on a layer that only ever
+   fades in and out costs more than it saves at this size. */
+html.tier-low .art-plate.on,
+html.tier-low .art-plate.on .art-soft,
+html.tier-low .contact-art.warm,
+html.tier-low .contact-art.warm .contact-soft{will-change:auto}
+/* a 24s full-viewport transform loop, running whether or not it is looked at */
+html.tier-low .contact-art{animation:none}
+/* a blurred backdrop that follows the cursor; there is no cursor here anyway */
+html.tier-low .hover-pill{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgb(14 13 11 / .94)}
+
+/* --- mid --- */
+/* Mid keeps the cross-fade: it is what the paintings' focus-pull IS, and a
+   mid device can afford two layers for the moment a boundary takes. What it
+   does not keep is the pair held promoted on BOTH sides of that moment. */
+html.tier-mid .art-plate.on .art-soft{will-change:auto}
+
+/* ---------- the cursor (cursor.js) ----------
+   An ink dot with a soft comet of five echoes. Colour is the page's own --ink
+   channel, so it flips with the cord for free; over Contact (dark in BOTH
+   themes) it takes the light end. Only transform and opacity ever change, and
+   only on tiny elements. html.cur-on is set by the script, never by default,
+   so the native cursor survives a script that fails to run. */
+html.cur-on,html.cur-on *{cursor:none!important}
+html.cur-on input,html.cur-on textarea,html.cur-on select,html.cur-on [contenteditable]{cursor:auto!important}
+html.cur-on #cord canvas{cursor:grab!important}
+html.cur-on #cord canvas:active{cursor:grabbing!important}
+html.cur-on .cord-btn{cursor:pointer!important}
+#cur{--cur:var(--ink);position:fixed;inset:0;z-index:100;pointer-events:none;
+  opacity:0;transition:opacity .25s ease;view-transition-name:cur}
+#cur.show{opacity:1}
+#cur.on-dark{--cur:244 242 238}
+#cur i{position:absolute;top:0;left:0;will-change:transform}
+/* echoes: smaller and fainter down the chain; parked, they sit under the head */
+.cur-t{--d:9px;width:var(--d);height:var(--d);margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius:50%;background:rgb(var(--cur) / var(--a));transition:opacity .3s ease,background-color .3s ease}
+.cur-t:nth-child(1){--d:8px;--a:.2}
+.cur-t:nth-child(2){--d:7px;--a:.14}
+.cur-t:nth-child(3){--d:6px;--a:.1}
+.cur-t:nth-child(4){--d:5px;--a:.065}
+.cur-t:nth-child(5){--d:4px;--a:.04}
+#cur.hover .cur-t,#cur.no-trail .cur-t{opacity:0}
+.cur-h b{position:absolute;border-radius:50%;transition:transform .35s cubic-bezier(.22,1,.36,1),opacity .25s ease,background-color .3s ease,box-shadow .3s ease}
+/* the paper-coloured halo keeps the dot legible over the hero name, which is
+   the same ink as the dot: the project titles' trick, never an outline */
+.cur-dot{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;background:rgb(var(--cur) / .9);
+  box-shadow:0 0 0 1.5px rgb(var(--paper) / .55)}
+#cur.on-dark .cur-dot{box-shadow:0 0 0 1.5px rgb(14 13 11 / .4)}
+/* over anything clickable the dot shrinks to a point inside a faint lens */
+.cur-lens{width:36px;height:36px;margin:-18px 0 0 -18px;background:rgb(var(--cur) / .07);
+  box-shadow:inset 0 0 0 1px rgb(var(--cur) / .22);opacity:0;transform:scale(.3)}
+#cur.hover .cur-dot{transform:scale(.45)}
+#cur.hover .cur-lens{opacity:1;transform:scale(1)}
+#cur.down .cur-dot{transform:scale(.7)}
+#cur.hover.down .cur-dot{transform:scale(.35)}
+#cur.hover.down .cur-lens{transform:scale(.88)}
+::view-transition-old(cur){display:none}
+::view-transition-new(cur){animation:none}
+::view-transition-group(cur){animation:none;z-index:5}
+@media (prefers-reduced-motion:reduce){.cur-h b{transition:opacity .2s ease,background-color .3s ease}}

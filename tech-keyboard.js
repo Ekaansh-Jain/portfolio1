@@ -511,7 +511,13 @@
           io.observe(this);
         });
       }
-      const THREE = await import(THREE_URL);
+      /* The CDN is a dependency like any other and it is allowed to fail.
+         Without this, an unreachable unpkg threw out of connectedCallback and
+         Stack stayed an empty box with no indication anything was meant to be
+         there; now the text list below the element simply stays visible. */
+      let THREE;
+      try { THREE = await import(THREE_URL); }
+      catch (e) { this.classList.add('gl-gone'); return; }
 
       /* A PHONE IS NOT A SMALL LAPTOP (2026-12-08). This board was the single
          most expensive object on the page on mobile: dpr*1.5 capped at 3 means
@@ -522,20 +528,60 @@
          renders at 2x, which is past the point the caps' edges resolve, and
          MSAA buys nothing there (the device pixels are already finer than the
          samples). Desktop keeps exactly what it had. */
-      const SMALL = Math.min(innerWidth, innerHeight) < 700;
-      const renderer = new THREE.WebGLRenderer({
-        antialias: !SMALL, alpha: true, preserveDrawingBuffer: true,
-        powerPreference: SMALL ? 'low-power' : 'default'
-      });
-      renderer.setPixelRatio(SMALL ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio * 1.5, 3));
-      renderer.shadowMap.enabled = true;
+      /* ...AND A SLOW PHONE IS NOT A FAST ONE (2026-12-09). `SMALL` only ever
+         asked how big the screen was. The board is fill-rate bound and it
+         redraws on every scroll frame of Stack while the camera orbits, so
+         what actually matters is how much fill the device can afford — which
+         is what capability.js measures. SMALL is kept as a floor (a small
+         window deserves the cheaper board whatever the hardware) and the tier
+         can only ever take more away, never add it back. */
+      const CAP = window.__cap || { tier: 3, LOW: 1, MID: 2, guardGL: function () {}, onTier: function () {} };
+      const SMALL = Math.min(innerWidth, innerHeight) < 700 || CAP.tier <= CAP.MID;
+      const TINY = CAP.tier <= CAP.LOW;
+      /* WebGL can be refused outright — an old driver, a blocklisted GPU, a
+         browser with it switched off, or simply too many live contexts on
+         the page already. three throws here when it is; the text list takes
+         over instead of the section being an empty box. */
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: !SMALL, alpha: true, preserveDrawingBuffer: true,
+          powerPreference: SMALL ? 'low-power' : 'default'
+        });
+      } catch (e) { this.classList.add('gl-gone'); return; }
+      const basePR = TINY ? Math.min(devicePixelRatio, 1.25)
+        : SMALL ? Math.min(devicePixelRatio, 2)
+        : Math.min(devicePixelRatio * 1.5, 3);
+      renderer.setPixelRatio(basePR);
+      /* The shadow is the second-biggest cost here: a depth pass over every
+         cap plus a PCF lookup per lit fragment. On `low` the board keeps its
+         contact shadow (a painted plane, see shadowPlane) and loses only the
+         cast shadows, which at that size are a few soft pixels anyway. */
+      renderer.shadowMap.enabled = !TINY;
       renderer.shadowMap.type = THREE.PCFShadowMap;
+      /* The board survives losing its context: three cannot rebuild a scene
+         from nothing, so the element simply steps aside and Stack reads as
+         the caption over the painting rather than as a hole in the page. */
+      CAP.guardGL(renderer.domElement, {
+        name: 'tech-keyboard',
+        onLost: () => { this.classList.add('gl-gone'); this.classList.remove('kb-live'); },
+        onRestored: () => { this.classList.remove('gl-gone'); this.classList.add('kb-live'); }
+      });
+      /* A demotion mid-session is almost always thermal. Dropping the sample
+         count is the one thing that helps and the one thing that can be done
+         to a scene already on screen without it visibly rebuilding. */
+      CAP.onTier(t => {
+        const pr = t <= 1 ? Math.min(devicePixelRatio, 1.25) : Math.min(devicePixelRatio, 1.5);
+        if (pr < renderer.getPixelRatio()) { renderer.setPixelRatio(pr); resize(); }
+      });
       // Neutral, not ACES: ACES pulls saturated colours toward grey, which is
       // much of what read as dull
       renderer.toneMapping = THREE.NeutralToneMapping;
       renderer.toneMappingExposure = 0.95;
       renderer.domElement.style.cssText = 'width:100%;height:100%;display:block';
       this.appendChild(renderer.domElement);
+      // the board is really here: stand the text list down (style.css)
+      this.classList.add('kb-live');
 
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(15, 1, 0.1, 200);
