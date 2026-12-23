@@ -161,7 +161,7 @@ main,footer{position:relative}
 .water{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .hero:before{display:none}
 #stage{grid-template-columns:36% 64%;padding-inline:5.8vw}
-.poster{position:absolute;z-index:-1;inset:-2px -2px -2px 21%;overflow:hidden;background:var(--tint);transition:background .55s;mask-image:radial-gradient(ellipse 79% 72% at 78% 50%,black 38%,transparent 99%),linear-gradient(transparent,black 18%,black 80%,transparent);mask-composite:intersect}
+.poster{position:absolute;z-index:-1;inset:-2px -2px -2px 21%;overflow:hidden;color:var(--tint);background:currentColor;transition:color .55s;mask-image:radial-gradient(ellipse 79% 72% at 78% 50%,black 38%,transparent 99%),linear-gradient(transparent,black 18%,black 80%,transparent);mask-composite:intersect}
 .machine{position:relative;width:min(100%,104svh);aspect-ratio:3.9/2.8;justify-self:center;margin-top:10svh}
 /* The set is drawn by television.js. Until then, or without WebGL, this stands in. */
 .set{position:absolute;left:-16%;top:-22%;width:132%;height:150%;pointer-events:none;opacity:0}
@@ -227,7 +227,15 @@ main,footer{position:relative}
 .history .artspace{left:73.5%;bottom:calc(29svh - .196*var(--bot))}
 .history .artspace:after{content:"";position:absolute;left:5%;right:15%;bottom:12.5%;height:16%;border-radius:50%;background:radial-gradient(closest-side,#4d5a86b8,#5f6b9661 48%,transparent);rotate:-3deg;opacity:var(--ground,0)}
 .magpie{position:absolute;inset:0;z-index:-1;opacity:.95;overflow:hidden;mask-image:linear-gradient(90deg,transparent 21%,#0002 35%,#0008 49%,#000 66%),linear-gradient(transparent,#000 15%,#000 84%,transparent);mask-composite:intersect}
-.magpie img{position:absolute;left:18%;top:-6%;width:100%;height:126%;object-fit:cover;object-position:62% 0;transform-origin:55% 56%;transition:scale 1.4s cubic-bezier(.22,1,.36,1);will-change:transform}
+.magpie img{position:absolute;left:18%;top:-6%;width:100%;height:126%;object-fit:cover;object-position:62% 0}
+.drift{position:absolute;inset:0;transform-origin:73% 64.5%;transition:scale 1.4s cubic-bezier(.22,1,.36,1);will-change:transform}
+/* Once edges.js has painted the soft edges into them. */
+.poster canvas,.drift canvas{position:absolute;inset:0;width:100%;height:100%}
+.poster.baked{mask-image:none!important;background:none}
+.magpie.baked{mask-image:none!important;overflow:clip visible}
+/* The painting drifts a little against the page, and its soft edge with it. */
+@media(min-aspect-ratio:6/5) and (min-width:801px){.history:has(.baked){overflow:clip visible}}
+.baked img{visibility:hidden}
 #experience{height:330svh}
 .past{list-style:none;margin:-100svh 0 0;padding:0;position:sticky;top:0;height:100svh;pointer-events:none}
 .past>li{position:absolute;inset:0;padding:0 var(--pad)}

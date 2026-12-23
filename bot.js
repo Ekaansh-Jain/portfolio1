@@ -234,7 +234,7 @@ function init(){
       body.rotation.y+=swing*.56*shake;body.rotation.z+=Math.sin(beat+.8)*.15*shake;body.rotation.x+=.1*shake
       body.position.x+=swing*.05*shake
       drops.fling(t,dt,shake*(.35+.65*Math.abs(whip)),-whip*shake,body.position.x,body.position.y)
-    }else if(game.open&&water===null&&!close)drops.drip(t,dt,shaken<0?90:22,body.position.x,body.position.y)
+    }else if(game.open&&water===null&&!close&&wet.amount>.1)drops.drip(t,dt,shaken<0?90:22,body.position.x,body.position.y)
     // In the game the whole of it leans the way it is going.
     if(game.light){
       body.rotation.z-=game.lean*.045*game.light;body.rotation.y+=game.lean*.09*game.light

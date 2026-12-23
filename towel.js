@@ -257,7 +257,7 @@ export function createTowel({body,host,bot,wet,reduced}){
   function dry(){
     done=clock;bot.mood.nudge(.8)
     play('squeak');setTimeout(say,240,'stars')
-    bot.show({face:'stars',ms:1500},{face:'love',ms:2600});bot.gesture('hop')
+    bot.show({face:'stars',ms:1500},{face:'love',ms:2300},{face:'pad',ms:3200});bot.gesture('hop')
     setTimeout(()=>{if(!document.hidden)bot.hearts(true)},650)
   }
   function let_go(){
@@ -373,7 +373,8 @@ export function createTowel({body,host,bot,wet,reduced}){
         let high=-1e9;for(let k=1;k<n*3;k+=3)high=Math.max(high,p[k])
         // Down and out of the window, while the robot enjoys being dry for a little.
         if(group.visible&&(high*-unit>innerHeight-at.cy+20||t-since>2.6))group.visible=false
-        if(towel.up&&t-since>(done?4.4:1))towel.up=false
+        // Once dry it stays up by itself, see journey.js.
+        if(towel.up&&t-since>1)towel.up=false
         if(!group.visible&&!towel.up){if(done)refused=3;finish();return}
       }
     }

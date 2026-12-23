@@ -15,7 +15,7 @@ const groups=[],posts=[]
 // ---- gliding ----
 // A wheel or a trackpad says where to go, and the page glides there: it gathers speed,
 // is never faster than the eye can follow, and settles softly.
-const SOFT=.17,FASTEST=3.3,OVER=1240
+const SOFT=.17,FASTEST=3.3,OVER=1150
 const plain=matchMedia('(prefers-reduced-motion: reduce)')
 let sluggish=0,native=false
 function glider(read,write,end,after,done){
@@ -60,14 +60,15 @@ function glider(read,write,end,after,done){
       if(goal!==at)run()
     },
     // Somewhere further off, in its own time. It leaves gently, is quickest a third of the way in and takes the rest to settle.
+    // lead: how fast it is from the first moment on, for when a hand is behind it. The page has to go when the fingers do.
     // Whatever speed it already has it keeps, so a change of mind never shows as a jolt.
-    travel(y,ms){
+    travel(y,ms,lead=0){
       if(!raf){at=read();v=0}
       goal=Math.max(0,Math.min(end(),y))
       const way=goal-at,far=Math.abs(way)/innerHeight
       if(far<.002)return
       ms||=Math.min(2000,780+440*Math.sqrt(far))
-      const s=Math.max(-9,Math.min(2.5,v*ms/1000/way)),push=Math.max(0,11-4*s)
+      const own=v*ms/1000/way,s=Math.max(-9,Math.min(2.5,own<0?own:Math.max(lead,own))),push=Math.max(0,(lead&&own>=0?8.8:11)-4*s)
       trip={from:at,at:0,ms,v:s,a:push/2,b:10-6*s-1.5*push,c:-15+8*s+1.5*push,d:6-3*s-.5*push}
       run()
     },
@@ -145,7 +146,7 @@ function slip(y){
 // reached as soon as its edge has, so that is where the gliding comes to rest.
 function cross(mark,sign){
   const g=mark?.g,y=!mark?sign>0?1e9:0:g?sign>0?g.top:g.top+g.room:sign>0?mark.from:mark.to
-  page.travel(y,OVER*Math.max(.8,Math.abs(Math.min(y,root.scrollHeight-innerHeight)-scrollY)/innerHeight)**.4)
+  page.travel(y,OVER*Math.max(.8,Math.abs(Math.min(y,root.scrollHeight-innerHeight)-scrollY)/innerHeight)**.4,1.2)
 }
 function pick(g,i){if(g.sel!==i){g.sel=i;g.changed(i)}}
 const nearest=(g,y)=>Math.max(0,Math.min(g.count-1,Math.round(((y-g.top)/innerHeight-BEFORE)/APART)))
@@ -238,7 +239,7 @@ function pace(t,by){
   recent.push([t,by])
   return recent.reduce((sum,r)=>sum+Math.abs(r[1]),0)/7.5
 }
-const ENOUGH=46
+const ENOUGH=30
 // One step on or back, from wherever the page is or is already going.
 function step(sign){
   const {own}=push,g=own?.g,next=own?own.i+sign:-1
@@ -255,7 +256,14 @@ function step(sign){
   cross(sign>0?push.next:push.before,sign)
 }
 function wheel(e){
-  if(!e.deltaY||e.ctrlKey||Math.abs(e.deltaX)>Math.abs(e.deltaY))return
+  if(e.ctrlKey)return
+  const across=Math.abs(e.deltaX),along=Math.abs(e.deltaY)
+  if(!along||across>along){
+    // Fingers rarely start out straight. Left alone, those first few points would hand the
+    // rest of the push to the browser, which then scrolls against the gliding.
+    if(across<5&&smooth()&&e.cancelable&&!reader.open)e.preventDefault()
+    return
+  }
   const by=e.deltaY*(e.deltaMode===1?32:e.deltaMode===2?innerHeight:1),sign=Math.sign(by),speed=pace(e.timeStamp,by)
   if(root.classList.contains('asleep')||root.classList.contains('reading')||reader.classList.contains('leaving')){if(e.cancelable)e.preventDefault();return}
   if(!smooth()||!e.cancelable){
@@ -280,10 +288,10 @@ function wheel(e){
   if(!narrow.matches){
     if(push.spent)return
     // A single slow click reports next to nothing. Three of them are meant.
-    push.gone+=lone?sign*Math.max(16,Math.abs(by)):by
+    push.gone+=lone?sign*Math.max(10,Math.abs(by)):by
     if(Math.abs(push.gone)<ENOUGH)return
     // Pushing on while it is still on its way does not make it miss a stop.
-    if(page.tripping&&sign===Math.sign(page.goal-scrollY)&&page.along<.55)return
+    if(page.tripping&&sign===Math.sign(page.goal-scrollY)&&page.along<.45)return
     push.spent=e.timeStamp
     return step(sign)
   }
@@ -337,7 +345,7 @@ addEventListener('keydown',e=>{
   const g=groups.find(g=>g.pinned),next=g?g.sel+by:-1
   if(!narrow.matches&&smooth()){
     e.preventDefault()
-    if(e.repeat||page.tripping&&page.along<.55&&by===Math.sign(page.goal-scrollY))return
+    if(e.repeat||page.tripping&&page.along<.45&&by===Math.sign(page.goal-scrollY))return
     guided=rolling=false
     aim(page.goal,by);push.spent=e.timeStamp
     return step(by)

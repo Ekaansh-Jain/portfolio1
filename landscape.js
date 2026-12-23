@@ -7,7 +7,7 @@
   const list=find('.worklist'),poster=find('.poster')
   const pages=Array.from(document.querySelectorAll('.chapter'))
   const art=Array.from(document.querySelectorAll('.artspace'))
-  const sun=find('.sun'),lake=find('.lake'),picture=find('.magpie img')
+  const sun=find('.sun'),lake=find('.lake'),picture=find('.drift')
   const history=find('.history'),past=find('.past')
   const wins=find('.wins'),captions=Array.from(wins.querySelectorAll('.lead,.tales'))
   const painted=[find('.magpie'),find('.flurry')]
@@ -42,7 +42,7 @@
     // The painting moves slower than the page, then draws closer as the chapters turn.
     if(!mobile){
       const near=still?1:sat((H-boxes[0].top)/H)
-      picture.style.transform='translateY('+((near-1)*4.5).toFixed(3)+'%)'
+      picture.style.transform='translateY('+((near-1)*5.67).toFixed(3)+'%)'
       picture.style.scale=still?'':1+(+history.dataset.step||0)*.0275
     }else picture.style.transform=picture.style.scale=''
   }

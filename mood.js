@@ -101,8 +101,8 @@ export function temperament({host,bot,face,reduced}){
 
     s.joy+=((natural[where.active]??.2)-s.joy)*(1-Math.exp(-dt*.16))
     s.cold+=(frost-s.cold)*Math.min(1,dt*2)
-    // In the snow it is too cold to fall asleep.
-    const idle=where.active===5?0:(t-touched)/1000,bed=late?17:26
+    // In the snow it is too cold to fall asleep, and up in the air it would rather play.
+    const idle=where.active===5||s.playful?0:(t-touched)/1000,bed=late?17:26
     s.tired+=(Math.max(0,Math.min(1,(idle-bed*.5)/(bed*.5)))-s.tired)*Math.min(1,dt*(idle<1?5:1.2))
     if(document.hidden)return
     if(asleep){if(face.name!=='sleepy')asleep=false;return}
