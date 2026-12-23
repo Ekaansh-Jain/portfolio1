@@ -101,16 +101,15 @@ export function temperament({host,bot,face,reduced}){
 
     s.joy+=((natural[where.active]??.2)-s.joy)*(1-Math.exp(-dt*.16))
     s.cold+=(frost-s.cold)*Math.min(1,dt*2)
-    // In the snow it is too cold to fall asleep, and up in the air it would rather play.
-    const idle=where.active===5||s.playful?0:(t-touched)/1000,bed=late?17:26
+    // In the snow it is too cold to fall asleep.
+    const idle=where.active===5?0:(t-touched)/1000,bed=late?17:26
     s.tired+=(Math.max(0,Math.min(1,(idle-bed*.5)/(bed*.5)))-s.tired)*Math.min(1,dt*(idle<1?5:1.2))
     if(document.hidden)return
     if(asleep){if(face.name!=='sleepy')asleep=false;return}
     if(idle>bed&&!face.busy){asleep=true;bot.show({face:'sleepy'});return}
     // Resting the pointer on it for a while makes it bashful.
     if(lingering&&t-lingering>1500&&t-poked>2500&&t-moved>260){lingering=t+15000;react('shy',1700,8000)}
-    // Under a towel it has something better to do.
-    if(t<next||face.busy||s.minding)return
+    if(t<next||face.busy)return
     next=t+(where.active===8?4200:7500)+Math.random()*(where.active===8?1800:4000)
     const list=pastimes[where.active]
     if(where.active===5&&frost>.75)bot.feel(turn++%3===1?'brr':'cold',2500)

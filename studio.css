@@ -485,8 +485,3 @@ dialog figure img{display:block;width:100%;height:100%;object-fit:cover;border-r
 .leaflet button:hover{rotate:90deg}
 @media(max-width:800px){.leaflet button{top:14px;right:14px;width:42px;height:42px}}
 @media(max-width:550px){.signature div{gap:16px}.signature div a{gap:7px}}
-/* The towel on its head. The cloth itself is drawn with the robot, see towel.js. */
-.towel{position:fixed;z-index:5;cursor:grab;touch-action:none}
-.towel[hidden]{display:none}
-.towel.held{cursor:grabbing}
-.towel:focus-visible{outline:2px solid #fff8eb;outline-offset:4px;border-radius:18px}

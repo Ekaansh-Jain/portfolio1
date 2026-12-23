@@ -39,14 +39,12 @@ const AFLOAT=.215,SWIM=3.1
 export const closeUp=(W,H)=>Math.max(W*1.045/.542,H*1.08/.38)
 // Coming up for a game, in seconds: out of the river, shaking itself dry, then up to you.
 const LEAP=.44,DRY=LEAP*.82,ZOOM=1
-// How much nearer it is after the towel.
-const UP=.55
-export function journey(host,bot,hands,game,towel){
+export function journey(host,bot,hands,game){
   // What it thinks of that depends on how long it has been standing in the snow.
   const warm=['proud','proud','cool'],frozen=()=>bot.mood.cold>.7
   const chapter=i=>[...chapters[i],...(frozen()?i===1?[{face:'brr',ms:1500},{face:'cold',ms:1500}]:[{face:'cold',ms:2600}]:[{face:warm[i],ms:1700}])]
   // clock: how long since it was asked to play, or since it was told to stop.
-  let g=0,clock=0,wasT=0,wet=true,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false,raised=false,aloft=false,soaking=0,rise=.66
+  let g=0,clock=0,wasT=0,wet=true,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false
   let peek=-9,inside=false,entered=-99,left=-99,plunged=true,surfaced=true,was=null
   let active=-1,lastActive=-2,greet=null,landed=false,lean=0,impact=0,hover=0
   const quiet=()=>document.hidden||get('dialog').open
@@ -84,7 +82,7 @@ export function journey(host,bot,hands,game,towel){
   })
   lake.addEventListener('taken',()=>bot.show({face:'love',ms:2200}))
   get('#copy').addEventListener('click',()=>{play('copied');bot.show({face:'draw',d:'M2 5h20v14H2zM2 6l10 8L22 6',ms:1300},{face:'love',ms:1600});impact=performance.now()})
-  host.onpointerenter=()=>{hover=1;if(active===8&&!game.open&&(!g||aloft)&&surfaced&&!towel.near)bot.show({face:'pad',ms:2600})}
+  host.onpointerenter=()=>{hover=1;if(active===8&&!game.open&&!g&&surfaced)bot.show({face:'pad',ms:2600})}
   // Or type the word, wherever you are on the page.
   let typed=''
   addEventListener('keydown',e=>{
@@ -104,13 +102,10 @@ export function journey(host,bot,hands,game,towel){
     else bot.next()
   }
   function enterGame(){
-    if(game.open||!inside||!surfaced||g>0&&!aloft)return
+    if(game.open||!inside||!surfaced||g>0)return
     // Someone who asked for less movement gets hearts instead.
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)return bot.hearts()
-    towel.drop();game.enter();hands.release();clock=0;leaving=null
-    // Dry and in the air already: nothing to shake off, just closer.
-    if(aloft){play('land',.3);bot.show({face:'wow',ms:420},{face:'joy',ms:1300});return}
-    rise=.66;shook=false
+    game.enter();hands.release();clock=0;shook=false;leaving=null
     play('rising')
     bot.show({face:'wow',ms:DRY*1000-40},{face:'soaked',ms:SHAKE.length*1000+60},{face:'joy',ms:1500})
     lake.dispatchEvent(new CustomEvent('plunge',{detail:{x:swimming.x,y:swimming.water,w:swimming.w*.72}}))
@@ -120,9 +115,7 @@ export function journey(host,bot,hands,game,towel){
   function perform(dt){
     clock+=dt
     let shake=0
-    if(game.open&&aloft){
-      out=1;mid=mix(UP,1,soft(clock/.7));far=soft((clock-.1)/ZOOM)
-    }else if(game.open){
+    if(game.open){
       const s=(clock-DRY)/SHAKE.length
       out=1-(1-clamp(clock/LEAP))**2
       mid=soft((clock-.12)/.62)
@@ -135,21 +128,7 @@ export function journey(host,bot,hands,game,towel){
           for(let i=0;i<6;i++)setTimeout(()=>{if(game.open)lake.dispatchEvent(new CustomEvent('ripple',{detail:{x:swimming.x+(Math.random()-.5)*swimming.w*2.6,y:swimming.water+Math.random()*swimming.w*.42,power:.3+Math.random()*.25}}))},260+i*130)
         }
       }
-    }else if(aloft){
-      // Dry, and in no hurry to get wet again: it stays up here until you leave.
-      if(!leaving){leaving={mid,far};clock=0}
-      out=1;far=leaving.far*(1-soft(clock/.72));mid=mix(leaving.mid,UP,soft(clock/.6))
-    }else if(towel.up){
-      // For the towel it only comes up out of the water, and stays there.
-      if(!raised){
-        // Only just clear of the water, so that it stays under the hand.
-        raised=true;clock=0;leaving=null;rise=.36;play('rising')
-        lake.dispatchEvent(new CustomEvent('plunge',{detail:{x:swimming.x,y:swimming.water,w:swimming.w*.6}}))
-      }
-      out=1-(1-clamp(clock/.62))**2;mid=UP*soft(clock/.8)
-      if(towel.drying===1)aloft=true
     }else{
-      raised=false
       if(!leaving){leaving={out,mid,far};clock=far<.02?.5:0}
       far=leaving.far*(1-soft(clock/.72))
       mid=leaving.mid*(1-soft((clock-.4)/.45))
@@ -222,8 +201,8 @@ export function journey(host,bot,hands,game,towel){
       flight=n===2?Math.sin(f*Math.PI)*(1-near)*.8:0
     }
     // Close enough: in it goes. Scrolling back up fetches it out again.
-    if(!inside&&p.mail>.93){inside=true;towel.fresh();soaking=0;entered=still?-99:t;plunged=surfaced=still}
-    else if(inside&&p.mail<.66){inside=aloft=false;towel.drop();left=still?-99:t;if(was?.water&&!still)lake.dispatchEvent(new CustomEvent('ripple',{detail:{x:was.x,y:was.water,power:1.3}}))}
+    if(!inside&&p.mail>.93){inside=true;entered=still?-99:t;plunged=surfaced=still}
+    else if(inside&&p.mail<.66){inside=false;left=still?-99:t;if(was&&!still)lake.dispatchEvent(new CustomEvent('ripple',{detail:{x:was.x,y:was.water,power:1.3}}))}
     let act=null,shake=0
     if(inside){
       act=enter(still?1e4:t,edge,rest,frame,H,W)
@@ -232,22 +211,17 @@ export function journey(host,bot,hands,game,towel){
       x=act.x;cy=act.y;width=act.w;flight=0
       // For a game it jumps out of the river and comes up close. Afterwards it falls back in.
       const dt=clamp((t-wasT)*20)/20
-      if(game.open||towel.up||aloft||g>0){
-        soaking=0
+      if(game.open||g>0){
         shake=perform(dt)
         const base=act.w*(1+.3*mid),full=Math.min(W*(mobile?1.42:1.28),H*1.24)
         width=base*Math.pow(full/base,far)
-        cy=mix(mix(act.y,act.y-act.w*rise,out),H*.47,far);x=mix(mix(act.x,W/2,mid*.14),W/2,far)
-        act={...act,aloft,water:out*rise<.33?act.water:null,floating:act.floating*(1-clamp(out/.5)),risen:act.y-cy,pitch:-.22*Math.sin(out*Math.PI)*(1-far),roll:Math.sin(far*Math.PI)*.1}
-        // It hangs there as lightly as it does at the top of the page.
-        if(aloft)cy+=Math.sin(t*1.3)*act.w*.022*(1-far)
+        cy=mix(mix(act.y,act.y-act.w*.66,out),H*.47,far);x=mix(mix(act.x,W/2,mid*.14),W/2,far)
+        act={...act,water:out<.5?act.water:null,floating:act.floating*(1-clamp(out/.5)),risen:act.y-cy,pitch:-.22*Math.sin(out*Math.PI)*(1-far),roll:Math.sin(far*Math.PI)*.1}
         near=far*.4
         wet=false
       }else if(!wet){wet=true;hands.splash()}
       // Someone who typed the word has been waiting for it to turn up.
       if(wanted&&surfaced&&act.floating===1&&t-entered>.4+SWIM){wanted=false;enterGame()}
-      // Once it has been floating there for a while it would not mind a towel.
-      if(act.floating===1&&!g&&!still){soaking+=dt;if(soaking>6.5&&!hands.held&&!quiet()&&!wanted&&!document.querySelector('.leaflet:not([hidden])')&&towel.offer())soaking=0}
       was={x,y:cy,w:width,water:act.water}
       if(!g)Object.assign(swimming,{x,water:act.water||0,w:width})
     }else if(was){
@@ -290,12 +264,11 @@ export function journey(host,bot,hands,game,towel){
       cy-=width*(bounce*.23*(1-stand*.8)+lean*.022*(1-stand))
     }
     // Where a hand has taken it, away from where it belongs.
-    const hung=aloft&&!game.open&&far<.02
-    const kind=inside?hung?'air':'water':watching||stand>.5?'floor':'air'
+    const kind=inside?'water':watching||stand>.5?'floor':'air'
     const glass=watching&&!still&&!flight&&stage.tube&&r.top<=2?stage.glass?.():null
-    const hand=hands.step({w:width,W,H,x,y:cy,kind,water:act?.water||0,near:inside&&g&&!hung?1:near,active,glass:glass||hands.away&&watching&&stage.glass?.()||null})
+    const hand=hands.step({w:width,W,H,x,y:cy,kind,water:act?.water||0,near:inside&&g?1:near,active,glass:glass||hands.away&&watching&&stage.glass?.()||null})
     width*=hand.scale;stage.stood=hand.scale<1?clamp(hand.scale*1.6-.6):1
-    hands.enabled=(hung||!near&&!g&&!(inside&&!act?.floating))&&!still&&!hands.away
+    hands.enabled=!near&&!g&&!still&&!hands.away&&!(inside&&!act?.floating)
     if(hand.x||hand.y){x+=hand.x;cy+=hand.y}
     const lifted=clamp(-hand.y/(width*.3))
     const mirror=inside&&act?.floating||0
@@ -305,7 +278,7 @@ export function journey(host,bot,hands,game,towel){
     stage.bot={x,y:cy,w:width,active}
     // Where the television shines on the dots around it.
     stage.set={x:m.left+m.width/2,y:m.top+m.height*.58,r:m.width*.98,on:watching?1:0,tint:stage.shine[pose.index]}
-    wasT=t;bot.mood.playful=aloft
+    wasT=t
     let look=watching?(.5-pose.dock)*1.05:0
     let focus=stage.focus?.[active]
     // Having landed, it has a look at what is on.
@@ -314,7 +287,7 @@ export function journey(host,bot,hands,game,towel){
     shade.style.transform=hand.x&&active===-1?'translateX('+hand.x.toFixed(1)+'px)':''
     // Sitting on the television it can be pulled down with a finger, into the picture.
     const grip=glass?'none':'';if(host.style.touchAction!==grip)host.style.touchAction=grip
-    host.style.pointerEvents=hands.away||flight>.7||near>.08||!hung&&(g>0||inside&&!act?.floating)?'none':'auto'
+    host.style.pointerEvents=hands.away||flight>.7||near>.08||g>0||inside&&!act?.floating?'none':'auto'
     host.style.transform='translate3d('+(x-width/2)+'px,'+(cy-width/2)+'px,0) scale('+width/start.w+')'
     return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
       // How near it is, how far it has turned to face you, and whether its screen is there to be read.
