@@ -2,7 +2,9 @@ import * as T from './vendor/three.module.min.js'
 import {build,studio} from './model.js'
 import {journey,closeUp} from './journey.js'
 import {play,say,SHAKE} from './sound.js'
-import {createDrops} from './drops.js'
+import {createDrops,FALL} from './drops.js'
+import {createWet} from './wet.js'
+import {createShore} from './shore.js'
 import {createFace} from './face.js'
 import {temperament} from './mood.js'
 import {createWall,NEAR} from './wall.js'
@@ -28,13 +30,13 @@ function init(){
   scene.environment=studio(renderer)
   const key=new T.DirectionalLight(0xfff6ea,1.25)
   key.position.set(-2.6,6,4.2)
-  key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=5;key.shadow.normalBias=.03;key.shadow.bias=-.0004
+  key.castShadow=true;key.shadow.mapSize.set(1024,1024);key.shadow.radius=2.5;key.shadow.normalBias=.03;key.shadow.bias=-.0004
   Object.assign(key.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:2,far:13})
   const rim=new T.DirectionalLight(0xffe7d8,1.6)
   rim.position.set(3,2,-4)
-  const {body,antenna,beacon,screen,glass,surfaces}=build(),winterly=createFrost({body,antenna,glass,surfaces})
+  const {body,antenna,beacon,screen,glass,surfaces}=build(),wet=createWet(),winterly=createFrost({body,antenna,beacon,glass,surfaces},wet),shore=createShore(renderer)
   scene.add(body,key,rim)
-  const face=createFace(),drops=createDrops(scene)
+  const face=createFace(wet.glass),drops=createDrops(scene)
   screen(face.material)
   // Its screen from right up close. See wall.js.
   const wall=createWall(),names=screen(wall.material,2.56,1.76,0)
@@ -115,13 +117,19 @@ function init(){
   let wasX=0,wasY=0,wasW=0,moved=0
   let heading=-.27,pitch=0,bufW=0,bufH=0,fullSide=0,side=1,before=performance.now()
   let tide=0,lit=0,lamp=1,dusk=1,absent=false,chill=0,chilled=0
-  let whipX=0,whipZ=0,speedX=0,speedZ=0,lastYaw=0,lastRoll=0,frost=0
+  let whipX=0,whipZ=0,speedX=0,speedZ=0,lastYaw=0,lastRoll=0,frost=0,thaw=0
+  // The next drop to fall from one of its ears.
+  const EAR=new T.Vector3(),river=document.querySelector('.lake')
+  // Where the snow runs off when it thaws, how long that takes, and how far below the
+  // robot its drops can fall, in widths of the robot from the top of it.
+  const EDGES=[[-1.66,-.585,.12],[1.66,-.585,.12],[-.5,-1.09,.62],[.62,-1.07,.6],[.1,-1.42,.2],[1.2,-.86,.5],[-1.18,-.88,.5]],THAW=30,POOL=1.42
+  let drip=null,dripAt=0,dripSide=1,edge=0
   const gaze={x:0,y:0,open:1,still:false,joy:0,tired:0,cold:0}
   function draw(){
     const still=reduced.matches,now=performance.now(),t=still?0:now*.001
     const dt=Math.min(.05,Math.max(.001,(now-before)/1000))
     before=now
-    const {width,flight,active,look,dip,kick,cx,cy,stand,winter,focus,water,pitch:nose,roll:list,squash,within,near,close,read,lifted,pat,shake,shaken,side:leaning,hidden}=travel(still,t)
+    const {width,flight,active,look,dip,kick,cx,cy,stand,winter,focus,water,pitch:nose,roll:list,squash,within,mirror,near,close,read,lifted,pat,shake,shaken,side:leaning,hidden}=travel(still,t)
     // It is in the television.
     if(hidden!==absent){absent=hidden;canvas.style.visibility=hidden?'hidden':''}
     if(hidden){place.x=cx;moved=now;wake(200);return}
@@ -129,7 +137,7 @@ function init(){
     if(hands.lively||game.open||game.light)wake(120)
     place.x=cx;place.w=width
     game.update(dt,close)
-    if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},frost)
+    if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},winter<.5?0:frost)
     const weary=still?0:mood.tired
     beacon.emissiveIntensity=night.busy?night.beacon:(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))
     // Use a smaller buffer after landing. Hysteresis keeps the buffer stable
@@ -151,16 +159,25 @@ function init(){
     let rw=width,rh=width,rx=cx-width/2,ry=cy-width/2
     if((near>0||active===6||drops.alive)&&water===null){
       // With water in the air it has to cover all of the window.
-      const shaped=bufW!==bufH,k=drops.alive&&shaped?1:Math.min(1,width/Math.min(W,H))
+      const shaped=bufW!==bufH,k=drops.wild&&shaped?1:Math.min(1,width/Math.min(W,H))
       rw=shaped?W*k:Math.min(W,width);rh=shaped?H*k:Math.min(H,width)
       rx=Math.max(0,Math.min(W-rw,cx-rw/2));ry=Math.max(0,Math.min(H-rh,cy-rh/2))
+      // Thawing, it needs some room underneath for what falls off it.
+      if(!near&&!drops.wild&&(drops.alive||thaw&&frost>0)){ry=cy-width/2;rh=Math.max(rh,Math.min(H-ry,width*POOL))}
     }
+    // In the river there has to be room underneath for its reflection.
+    if(water!==null){rh=width*1.38;wake(120)}
     // Coming closer is a real move of the camera, so the curve of the glass opens up.
     const from=9+(NEAR-9)*near
     camera.position.z=from
     camera.fov=Math.atan(Math.tan(Math.PI*16/180)*8/(from-1))*360/Math.PI
     camera.setViewOffset(width,width,rx-(cx-width/2),ry-(cy-width/2),rw,rh)
+    // Only as much of the buffer is used as the window can show, with a little to spare.
+    // It changes with the robot's size, and costs nothing to change.
+    const dense=water!==null||drops.wild||still?99:Math.min(devicePixelRatio,2)*1.3
+    const useW=Math.min(bufW,Math.ceil(rw*dense)),useH=Math.min(bufH,Math.ceil(rh*dense))
     renderer.clear()
+    renderer.setViewport(0,bufH-useH,useW,useH)
     // Look at whatever matters in this section, otherwise at the pointer.
     const aim=night.look?{x:cx+night.look.x*innerWidth*.42,y:cy+night.look.y*innerHeight*.46}:focus||{x:px,y:py}
     const ex=still?0:Math.max(-1,Math.min(1,(aim.x-cx)/(innerWidth*.42)))
@@ -200,8 +217,7 @@ function init(){
       body.rotation.y+=swing*.56*shake;body.rotation.z+=Math.sin(beat+.8)*.15*shake;body.rotation.x+=.1*shake
       body.position.x+=swing*.05*shake
       drops.fling(t,dt,shake*(.35+.65*Math.abs(whip)),-whip*shake,body.position.x,body.position.y)
-    }else if(game.open&&water===null&&!close)drops.drip(t,dt,shaken<0?70:26,body.position.x,body.position.y)
-    drops.update(t)
+    }else if(game.open&&water===null&&!close)drops.drip(t,dt,shaken<0?90:22,body.position.x,body.position.y)
     // In the game the whole of it leans the way it is going.
     if(game.light){
       body.rotation.z-=game.lean*.045*game.light;body.rotation.y+=game.lean*.09*game.light
@@ -226,13 +242,41 @@ function init(){
     whipX=Math.max(-.6,Math.min(.6,whipX+speedX*dt));whipZ=Math.max(-.7,Math.min(.7,whipZ+speedZ*dt))
     antenna.rotation.set(still?0:whipX*.5,0,still?0:whipZ+whipX*.5)
 
-    // Snow gathers on its head for as long as it stands in the Magpie.
+    // Snow gathers on its head for as long as it stands in the Magpie. It takes it along
+    // from there, and it thaws bit by bit: the river, a spin or coming up close is quicker.
     const spinning=Math.max(Math.abs(target-turn),lifted>.5?1.3:0)
     if(still)frost=Number(winter>.5)
-    else if(winter<.5||spinning>1.2)frost=Math.max(0,frost-dt*(spinning>1.2?5:1.6))
+    else if(winter<.5||spinning>1.2)frost=Math.max(0,frost-dt*(spinning>1.2?5:water!==null||game.open?2.5:near?1.1:1/THAW))
     // Slowly: first snow, then ice on the glass, and only then does it feel the cold.
     else frost=Math.min(1,frost+dt/20)
-    winterly.update(frost,t,chill,still)
+    thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
+    body.updateMatrixWorld()
+    wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
+    winterly.update(frost,t,chill,still,thaw)
+    // While it floats, a drop gathers under one ear, then under the other, and makes a
+    // small ring where it lands.
+    if(within===1&&!still&&!game.open&&lifted<.5){
+      const under=()=>body.localToWorld(EAR.set(dripSide*1.66,-.585,.12))
+      if(!drip&&t>dripAt){dripSide=Math.random()<.5?-1:1;under();drip=drops.hang(t,EAR.x,EAR.y,EAR.z,.026+Math.random()*.017)}
+      if(drip&&t<drip.falls){under();drip.move(EAR.x,EAR.y,EAR.z)}
+      else if(drip){
+        const unit=width/4.59,x=cx+EAR.x*unit,h=Math.max(0,(water-cy)/unit+EAR.y),y=water+width*.004
+        setTimeout(()=>river.dispatchEvent(new CustomEvent('ripple',{detail:{x,y,power:.9,small:true}})),Math.sqrt(2*h/FALL)*1040)
+        drip=null;dripAt=t+.5+Math.random()*2.6
+      }
+    }else if(active===6&&!near&&frost>.05&&thaw>.3&&!lifted&&!shake){
+      // Among the medals the snow runs off it. A drop hangs from its ears, its foot or its
+      // chin, falls, and is gone in the dots with a ring.
+      const under=()=>body.localToWorld(EAR.set(...EDGES[edge]))
+      if(!drip&&t>dripAt){edge=Math.floor(Math.random()*EDGES.length);under();drip=drops.hang(t,EAR.x,EAR.y,EAR.z,.032+Math.random()*.02)}
+      else if(drip&&t<drip.falls){under();drip.move(EAR.x,EAR.y,EAR.z)}
+      else if(drip){
+        const unit=width/4.59,x=cx+EAR.x*unit,y=cy+width*(POOL-.56),h=Math.max(0,(y-cy)/unit+EAR.y)
+        setTimeout(()=>{if(!document.hidden)dispatchEvent(new CustomEvent('wave',{detail:{x,y,power:.95,reach:88,color:'#7f9cc4',life:.95}}))},Math.sqrt(2*h/FALL)*1040)
+        drip=null;dripAt=t+.25+Math.random()*(.6+1.6*(1-frost))
+      }
+    }else drip=null
+    drops.update(t,[rx/W,1-(ry+rh)/H,rw/W,rh/H],Number(active!==8),active===6&&!drops.wild?1-(cy+width*(POOL-.56))/H:-1)
 
     gaze.x+=(ex-gaze.x)*(1-Math.exp(-dt*12))
     gaze.y+=(ey-gaze.y)*(1-Math.exp(-dt*12))
@@ -260,7 +304,7 @@ function init(){
     face.update(gaze,dt,Math.max(0,Math.min(1,(pitchPx-1.5)/1.5)))
     shadow.style.scale=String(.94-Math.sin(t*1.9)*.08)
     if(width<1)return
-    canvas.style.transform='translate3d('+rx+'px,'+ry+'px,0) scale('+rw/side+','+rh/side+')'
+    canvas.style.transform='translate3d('+rx+'px,'+ry+'px,0) scale('+rw/side*bufW/useW+','+rh/side*bufH/useH+')'
     // In the painting it is lit by the painting.
     tide+=(within-tide)*(still?1:1-Math.exp(-dt*5))
     const glow=night.glow
@@ -275,12 +319,16 @@ function init(){
       rim.color.setRGB(1-.38*tide,.8-.12*tide,.7+.3*tide);rim.intensity=(1.6+.9*tide)*Math.max(on,glow*.42)
       scene.environmentIntensity=(1-.3*tide)*(on+(1-on)*glow*.09)
     }
-    // Whatever is under water is not drawn, and the reflection starts from there.
+    // Under water it is only drawn a little way down. shore.js does the rest.
     const line=water===null?1:Math.max(0,Math.min(1,(water-ry)/rh))
-    renderer.setScissorTest(line<1)
-    if(line<1)renderer.setScissor(0,bufH*(1-line),bufW,bufH*line)
+    const level=bufH*(1-line),across=bufW*width/rw,down=bufH*width/rh
+    if(water!==null){
+      const from=Math.max(0,Math.floor(level-down*shore.under))
+      renderer.setScissorTest(true);renderer.setScissor(0,from,bufW,bufH-from)
+    }
     if(line>0)renderer.render(scene,camera)
     renderer.setScissorTest(false)
+    if(water!==null&&line>0)shore.draw(bufW,bufH,level,bufW*(cx-rx)/rw,across,down,still?2:t,mirror)
   }
 
   renderer.autoClear=false
@@ -305,6 +353,8 @@ function init(){
     draw()
   }
   resize()
+  // Get everything ready that only turns up later, the drops and the river included.
+  renderer.compile(scene,camera);shore.prepare()
   document.querySelector(".fallback").remove()
   host.disabled=false
   addEventListener('resize',resize)

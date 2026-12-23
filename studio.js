@@ -290,7 +290,7 @@ const track=()=>{following||=requestAnimationFrame(()=>{following=0;follow()})}
 const chapterAt=eachStep(past.parentElement,pages.length,track,()=>!narrowed.matches)
 // Then the medals, and the names of the tools once they are up.
 stopAt(()=>$('#achievements').getBoundingClientRect().top+scrollY)
-stopAt(H=>$('#stack').getBoundingClientRect().top+scrollY+H*.3)
+stopAt(H=>$('#stack').getBoundingClientRect().top+scrollY+H*.3,H=>[$('#stack').getBoundingClientRect().top+scrollY,$('#contact').getBoundingClientRect().top+scrollY-H])
 addEventListener('scroll',track,{passive:true})
 addEventListener('resize',track)
 follow()

@@ -129,6 +129,9 @@ function open(){
   renderer.shadowMap.type=T.PCFShadowMap
   const key=new T.DirectionalLight(0xfff6ec,2.3)
   key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.radius=4
+  // Its shadows are only worked out again once something has moved far enough to see.
+  key.shadow.autoUpdate=false;key.shadow.needsUpdate=true
+  let cast=-9
   scene.add(key,key.target)
   const set=new T.Group(),body=new T.Group()
   set.add(body);scene.add(set)
@@ -200,15 +203,15 @@ function open(){
   }
   const pool=new T.Mesh(new T.PlaneGeometry(5.1,.62),new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false,toneMapped:false}))
   pool.position.set(0,-1.54,-.4);pool.renderOrder=-1;set.add(pool)
-  // Where the robot stands.
-  const patch=document.createElement('canvas');patch.width=patch.height=64
+  // Where the robot stands: the shade it throws down over the front of the case.
+  const patch=document.createElement('canvas');patch.width=128;patch.height=64
   {
-    const g=patch.getContext('2d'),r=g.createRadialGradient(32,32,2,32,32,32)
-    r.addColorStop(0,'#2b170add');r.addColorStop(.45,'#2b170a77');r.addColorStop(1,'#2b170a00')
-    g.fillStyle=r;g.fillRect(0,0,64,64)
+    const g=patch.getContext('2d'),r=g.createRadialGradient(64,0,2,64,0,64)
+    for(let i=0;i<=8;i++)r.addColorStop(i/8,'rgba(58,30,12,'+(.9*(1-i/8)**1.9).toFixed(3)+')')
+    g.fillStyle=r;g.fillRect(0,0,128,64)
   }
-  const under=new T.Mesh(new T.PlaneGeometry(1,.75),new T.MeshBasicMaterial({map:new T.CanvasTexture(patch),transparent:true,depthWrite:false}))
-  under.rotation.x=-Math.PI/2;under.position.set(0,TALL/2+.004,-.02);body.add(under)
+  const under=new T.Mesh(new T.PlaneGeometry(.86,.24),new T.MeshBasicMaterial({map:new T.CanvasTexture(patch),transparent:true,depthWrite:false,toneMapped:false}))
+  under.position.set(0,TALL/2-.123,.67);body.add(under)
 
   // ---- who is in there ----
   const visitor=createVisitor(),inside=new T.CanvasTexture(visitor.canvas)
@@ -257,7 +260,7 @@ function open(){
     key.position.set(cx-U*2.8,-cy+U*4.4,U*6.4);key.target.position.set(cx,-cy,0)
     const c=key.shadow.camera
     c.left=c.bottom=-U*2.9;c.right=c.top=U*2.9;c.near=U;c.far=U*12;c.updateProjectionMatrix()
-    key.shadow.normalBias=U*.012;key.shadow.bias=-.0006
+    key.shadow.normalBias=U*.012;key.shadow.bias=-.0006;key.shadow.needsUpdate=true
   }
   view.frame=dt=>{
     const show=stage.view
@@ -304,10 +307,12 @@ function open(){
       q.face.emissiveIntensity=q.lit*.1;q.face.clearcoat=.6-q.lit*.35
       if(Math.abs(q.v)>.002||Math.abs(q.over-(hot===n))>.01)busy=true
     })
+    const stance=Math.round(pitch*140)+Math.round(yaw*140)*1e3+Math.round(buttons.reduce((sum,q)=>sum+q.in,0)*12)*1e6
+    if(stance!==cast){cast=stance;key.shadow.needsUpdate=true}
     const walk=stage.pose||{dock:.5,lift:0}
     under.position.x=(walk.dock-.5)*WIDE
     const near2=stage.stood??1
-    under.material.opacity=near2*(1-walk.lift*.75);under.scale.setScalar(1+walk.lift*.5)
+    under.material.opacity=near2*(1-walk.lift*.85);under.scale.x=1+walk.lift*.4
     // For the robot: where the top edge is. For the project page: where the picture is.
     stage.perch=u=>project((u-.5)*WIDE,TALL/2,.05)
     stage.glass=()=>{

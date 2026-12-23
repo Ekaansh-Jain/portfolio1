@@ -8,8 +8,8 @@ const WARM='#fff1d0',ORANGE='#ff7430',RED='#ff4a3d',BLUE='#79ccff',GOLD='#ffc53a
 const TAU=Math.PI*2
 const LEFT=15,RIGHT=45,EYE=14.2
 
-export function createFace(){
-  const panel=createPanel(COLS,ROWS,FINE),{g,material}=panel
+export function createFace(wet){
+  const panel=createPanel(COLS,ROWS,FINE,0,wet),{g,material}=panel
 
   // ---- drawing helpers, in LED units ----
   const stroke=(w,c=WARM)=>{g.lineWidth=w;g.strokeStyle=c;g.stroke()}

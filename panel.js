@@ -2,8 +2,9 @@
 // light, is averaged down to a value per light, and each light fades towards its new
 // value. The face uses one and so does the game.
 import * as T from './vendor/three.module.min.js'
+import {NOISE,WATER} from './wet.js'
 
-export function createPanel(COLS,ROWS,FINE,rounded=0){
+export function createPanel(COLS,ROWS,FINE,rounded=0,wet){
   const canvas=document.createElement('canvas')
   canvas.width=COLS*FINE;canvas.height=ROWS*FINE
   const g=canvas.getContext('2d',{willReadFrequently:true})
@@ -13,17 +14,26 @@ export function createPanel(COLS,ROWS,FINE,rounded=0){
   map.minFilter=map.magFilter=T.LinearFilter
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{map:{value:map},fine:{value:1},power:{value:1}},
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:`
-      uniform sampler2D map;uniform float fine,power;varying vec2 v;
+    uniforms:{map:{value:map},fine:{value:1},power:{value:1},...wet},
+    vertexShader:'varying vec2 v;varying vec3 on;void main(){v=uv;on=position+vec3(0.,.02,-.005);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`${wet?'#define WET\n'+NOISE+WATER:''}
+      uniform sampler2D map;uniform float fine,power;varying vec2 v;varying vec3 on;
       const vec2 N=vec2(${COLS}.,${ROWS}.);
       vec3 led(vec2 p){return texture2D(map,vec2(p.x,N.y-p.y)/N).rgb;}
       void main(){
-        vec2 p=v*N,c=floor(p)+.5;
+        vec2 p=v*N;float sharp=max(fwidth(p.x),.02)*.8,shine=1.;
+        #ifdef WET
+          // A drop on the glass is a lens in front of the lights.
+          if(wet>.002){
+            float light;vec3 n=normalize(cross(dFdx(on),dFdy(on)));
+            vec4 drop=water(on,n,length(fwidth(on))*.6,light);
+            p-=drop.xy*vec2(.62,.62)*(1.+drop.w*.5);shine=1.+light*.55*step(.01,drop.w);
+          }
+        #endif
+        vec2 c=floor(p)+.5;
         vec3 own=led(c);
         float lum=max(own.r,max(own.g,own.b));
-        float aa=max(fwidth(p.x),.02)*.8,d=length(p-c);
+        float aa=sharp,d=length(p-c);
         float lit=1.-smoothstep(-aa,aa,d-mix(.27,.45,lum));
         float unlit=1.-smoothstep(-aa,aa,d-.2);
         vec3 halo=vec3(0.);
@@ -36,7 +46,7 @@ export function createPanel(COLS,ROWS,FINE,rounded=0){
         col+=halo*vec3(.34,.25,.17);
         vec2 e=min(v,1.-v)*N,r=abs(v*2.-1.);
         float edge=${rounded?'smoothstep(1.,.86,pow(r.x,4.3)+pow(r.y,4.3))':'smoothstep(0.,1.2,min(e.x,e.y))'};
-        gl_FragColor=vec4(col*power*edge,1.);
+        gl_FragColor=vec4(col*power*edge*shine,1.);
       }`
   })
   return {

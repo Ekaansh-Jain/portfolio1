@@ -3,6 +3,8 @@
 import * as T from './vendor/three.module.min.js'
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js'
 import {theatre,drawing,carve,later,reduced} from './kit.js'
+import {createHoar} from './hoar.js'
+import {play} from './sound.js'
 
 const section=document.querySelector('.wins'),stage=document.querySelector('#stage')
 const buttons=[...section.querySelectorAll('.prize')]
@@ -116,8 +118,11 @@ function medal(award,look,renderer){
   const eye=new T.Mesh(new T.TorusGeometry(.128,.028,24,72),metal)
   eye.position.y=1.185
   group.add(lug,eye)
-  group.traverse(o=>{o.castShadow=true})
-  return group
+  // The detailed faces throw no shadow. A plain disc hidden between them does it instead.
+  const core=new T.Mesh(new T.CircleGeometry(.94,48),new T.MeshBasicMaterial({side:T.DoubleSide}))
+  group.add(core)
+  for(const o of [edge,lug,eye,core])o.castShadow=true
+  return {group,surfaces:[[struck,true],[metal,false]]}
 }
 
 // Grosgrain: fine cross ribs, a stitched edge, and stripes woven in.
@@ -146,12 +151,13 @@ function ribbon(look){
 function open(){
   const canvas=section.querySelector('.props')
   let view
-  try{view=theatre(canvas,{ratio:2,light:{front:2.1}})}catch{document.body.classList.add('flat');return}
+  try{view=theatre(canvas,{ratio:2,crop:.64,light:{front:2.1}})}catch{document.body.classList.add('flat');return}
   const {scene,renderer}=view
   renderer.shadowMap.type=T.VSMShadowMap
   renderer.toneMapping=T.NeutralToneMapping
   const key=new T.DirectionalLight(0xfff6ea,1.7)
-  key.castShadow=true;key.shadow.mapSize.set(2048,1024);key.shadow.radius=10;key.shadow.blurSamples=18
+  // It is so soft that a quarter of the pixels and half of the samples look the same.
+  key.castShadow=true;key.shadow.mapSize.set(1024,512);key.shadow.radius=5;key.shadow.blurSamples=9
   scene.add(key,key.target)
   const wall=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShadowMaterial({color:0x4a2c17,opacity:.2}))
   wall.receiveShadow=true
@@ -162,12 +168,13 @@ function open(){
   scene.add(rail)
   const clasps=new T.MeshStandardMaterial({color:0xd6d2cc,metalness:1,roughness:.22})
   const hung=AWARDS.map((award,i)=>{
-    const strap=ribbon(looks[i]),body=medal(award,looks[i],renderer)
+    const strap=ribbon(looks[i]),{group:body,surfaces}=medal(award,looks[i],renderer)
     const clasp=new T.Mesh(new RoundedBoxGeometry(.74,.1,.12,5,.045),clasps)
     clasp.castShadow=true
     scene.add(strap.mesh,body,clasp)
-    return {strap,body,clasp,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1}
+    return {strap,body,clasp,surfaces,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1}
   })
+  const hoar=createHoar(scene,hung)
   let railY=0,railR=6,chosen=0
   view.resize=()=>{
     const {W,H}=view,box=canvas.getBoundingClientRect()
@@ -190,6 +197,7 @@ function open(){
       }
       uv.needsUpdate=true
     })
+    hoar.lay(W,H,railY,railR,renderer.getPixelRatio())
   }
   function weave(m){
     const {geometry,rows,cols}=m.strap,p=geometry.attributes.position,half=m.R*.3
@@ -255,6 +263,7 @@ function open(){
       }else{m.yaw=m.goal;m.out=1}
       weave(m)
     })
+    hoar.update(dt,t,reduced.matches)
     // The reflections drift with the pointer, so the metal is never flat.
     scene.environmentRotation.y+=((hx/view.W-.5)*.9+Math.sin(t*.21)*.16-scene.environmentRotation.y)*Math.min(1,dt*2.4)
     const m=hung[chosen]
@@ -275,6 +284,7 @@ function open(){
   section.addEventListener('award',e=>{
     const i=chosen=e.detail,m=hung[i]
     if(!reduced.matches){m.goal+=TAU*(i%2?-1:1);m.yv+=(i%2?-1:1)*2;m.pv-=.35;m.sv+=(i%2?-1:1)*.12}
+    if(!reduced.matches&&hoar.toss(i,performance.now()/1000))play('snow')
     view.wake()
   })
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.body.classList.add('flat')})

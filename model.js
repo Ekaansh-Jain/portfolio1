@@ -62,23 +62,24 @@ function shellGeometry(){
   for(let i=0;i<=9;i++){const f=i/9*Math.PI/2;open(fillet*(1-Math.cos(f)),fillet*(1-Math.sin(f)),.5+.5*ease(0,1,i/9))}
   // Across the front and round to the widest point.
   const start=.93
-  for(let i=1;i<=46;i++){
-    const q=start*(1-i/46),k=Math.pow(1-Math.pow(q,M),1/M),k0=Math.pow(1-Math.pow(start,M),1/M),f=(k-k0)/(1-k0)
+  for(let i=1;i<=34;i++){
+    const q=start*(1-i/34),k=Math.pow(1-Math.pow(q,M),1/M),k0=Math.pow(1-Math.pow(start,M),1/M),f=(k-k0)/(1-k0)
     const a0=VISOR.a+fillet,b0=VISOR.b+fillet
-    rings.push({a:a0+(A-a0)*f,b:b0+(B-b0)*f,n:VISOR.n+(N-VISOR.n)*f,z:i===46?0:frontZ})
+    rings.push({a:a0+(A-a0)*f,b:b0+(B-b0)*f,n:VISOR.n+(N-VISOR.n)*f,z:i===34?0:frontZ})
   }
   // The two halves of the casing meet in a fine groove.
   const side=(z,e=0,dark)=>{const k=Math.pow(1-Math.pow(-z/BACK,M),1/M);rings.push({a:A*k-e,b:B*k-e,z,dark})}
   side(-.05);side(-.092);side(-.099,.004,.7);side(-.102,.03,.16);side(-.116,.03,.16);side(-.119,.004,.7);side(-.126);side(-.16)
-  for(let i=1;i<=34;i++)side(-.16-(BACK-.16)*Math.sin(i/34*Math.PI/2)*.99999)
+  for(let i=1;i<=24;i++)side(-.16-(BACK-.16)*Math.sin(i/24*Math.PI/2)*.99999)
   rings.push({a:.0001,b:.0001,z:-BACK})
   // Shade where parts meet: ears, neck, antenna and the lip of the visor.
-  return loft(rings,360,(x,y,z,ring)=>{
+  return loft(rings,264,(x,y,z,ring)=>{
     const ear=ease(.55,.86,Math.hypot(y,z))+ease(1.45,1.2,Math.abs(x))
     const neck=y<0?ease(.5,1,Math.hypot(x,z))+ease(1.12,.9,-y):1
     const mast=y>0?ease(.2,.44,Math.hypot(x,z))+ease(1.1,.9,y):1
     const v=(.4+.6*sat(ear))*(.35+.65*sat(neck))*(.45+.55*sat(mast))*(ring.dark??1)
-    return v*(.9+.1*ease(-1.2,.3,y))
+    // A little deeper on top, where all of the light falls.
+    return v*(.9+.1*ease(-1.2,.3,y))*(1-.2*ease(.86,1.14,y))
   })
 }
 function glassGeometry(){
@@ -254,7 +255,7 @@ export function build(){
   mesh.colorSpace=T.SRGBColorSpace
   const grille=new T.MeshStandardMaterial({map:mesh,roughness:.38,metalness:.75})
   // The fluting on the metal ring is cut, not drawn.
-  const knurl=spin(rounded(.5,.602,.15,.262,.014),720),k=knurl.attributes.position
+  const knurl=spin(rounded(.5,.602,.15,.262,.014),480),k=knurl.attributes.position
   for(let i=0;i<k.count;i++){const x=k.getX(i),z=k.getZ(i),r=Math.hypot(x,z);if(r>.59){const f=1-.0085*(.5+.5*Math.cos(Math.atan2(z,x)*120));k.setXYZ(i,x*f,k.getY(i),z*f)}}
   knurl.computeVertexNormals()
   const flat=(r0,r1)=>{const g=new T.RingGeometry(r0,r1,128,1);g.rotateX(-Math.PI/2);return g}
@@ -264,7 +265,8 @@ export function build(){
     body.add(pod)
     add(spin([[.612,-.34],[.612,.02],[.606,.05],[.59,.07],[.565,.08],[.45,.082]]),rubber,pod)
     add(spin(rounded(.4,.585,.06,.16,.018)),black,pod)
-    add(knurl,steel,pod)
+    // Its shadow falls inside those of the rings on either side.
+    add(knurl,steel,pod).castShadow=false
     add(spin([[.42,.24],[.55,.24],[.578,.262],[.582,.3],[.574,.352],[.55,.392],[.512,.414],[.47,.416],[.438,.404],[.42,.38],[.413,.34]],160),orange,pod)
     add(flat(.355,.416),lathed,pod,0,.352)
     add(spin([[.36,.345],[.362,.362],[.35,.37],[.335,.366],[.33,.35]],96),steel,pod)

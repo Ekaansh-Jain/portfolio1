@@ -44,9 +44,9 @@ export function journey(host,bot,hands,game){
   const warm=['proud','proud','cool'],frozen=()=>bot.mood.cold>.7
   const chapter=i=>[...chapters[i],...(frozen()?i===1?[{face:'brr',ms:1500},{face:'cold',ms:1500}]:[{face:'cold',ms:2600}]:[{face:warm[i],ms:1700}])]
   // clock: how long since it was asked to play, or since it was told to stop.
-  let g=0,clock=0,wasT=0,wet=true,raised=0,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false
+  let g=0,clock=0,wasT=0,wet=true,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false
   let peek=-9,inside=false,entered=-99,left=-99,plunged=true,surfaced=true,was=null
-  let active=-1,lastActive=-2,greet=null,lean=0,impact=0,hover=0
+  let active=-1,lastActive=-2,greet=null,landed=false,lean=0,impact=0,hover=0
   const quiet=()=>document.hidden||get('dialog').open
   stage.addEventListener('land',e=>{
     if(quiet())return
@@ -179,7 +179,10 @@ export function journey(host,bot,hands,game){
     const phases=[p.intro,p.enter,p.mail]
     const ids=[-1,pose.index,5+(p.selected||0),8]
     const n=p.mail>0?2:p.enter>0?1:0
-    const a=stops[n],b=stops[n+1],f=phases[n]
+    let a=stops[n]
+    const b=stops[n+1],f=phases[n]
+    // The television carries it up, but not out of the window: it jumps off in time.
+    if(n===1&&!mobile&&!still){const gone=Math.max(0,H-r.bottom),most=H*.055;a={...a,y:a.y+gone-most*(1-Math.exp(-gone/most))}}
     let flight=still?0:held?pose.lift:Math.sin(f*Math.PI)
     active=ids[f<.5?n:n+1]
     let x=mix(a.x,b.x,f),cy=mix(a.y,b.y,f),width=mix(a.w,b.w,f)
@@ -231,7 +234,6 @@ export function journey(host,bot,hands,game){
     // Between the later sections it leaves the ground and leans into the move.
     const between=mobile||still?0:Math.sin(p.award*Math.PI)*(1-p.stack)
     flight=Math.max(flight,between*.62)
-    document.body.classList.toggle('waterfront',!!lake.swimmer)
     const watching=active>=0&&active<=4
     if(active!==lastActive){
       if(!still&&lastActive!==-2)greet=lastActive
@@ -239,6 +241,9 @@ export function journey(host,bot,hands,game){
       host.setAttribute('aria-label',watching?'Ask the robot about this project':active===7?'Next technology':active===5?'Shake the snow off the robot':active===6?'Next hackathon prize':active===8?'Play a game with the robot':'Change the robot’s expression')
       host.removeAttribute('title')
     }
+    // It comes down in the snow, and some of it flies up.
+    if(p.enter<.6||p.award>.4)landed=false
+    else if(!landed&&p.enter>.97&&p.award<.05){landed=true;if(!still&&!quiet()){impact=performance.now();past.dispatchEvent(new CustomEvent('shake',{detail:{x,y:cy,w:width,low:true}}))}}
     // Greet a page once it has actually arrived there, not every page it flies over.
     if(greet!==null&&!bot.mood.rushing){
       const back=greet>active,first=bot.mood.recover()
@@ -268,13 +273,8 @@ export function journey(host,bot,hands,game){
     const lifted=clamp(-hand.y/(width*.3))
     const mirror=inside&&act?.floating||0
     lake.swimmer=mirror||inside&&still?{x:x-hand.x,y:act.water,w:width,on:still?1:mirror*(1-lifted)}:null
-    // Its reflection sinks as it is lifted, and thins out.
+    // Its reflection thins out as it is lifted.
     const above=hand.y-(act?.risen||0)
-    if(raised!==above&&lake.swimmer){
-      raised=above
-      const skin=get('#objects').style
-      skin.setProperty('--raised',(-200*above/width).toFixed(2)+'%');skin.setProperty('--mirror',(1-clamp(-above/(width*.5))).toFixed(3))
-    }
     stage.bot={x,y:cy,w:width,active}
     // Where the television shines on the dots around it.
     stage.set={x:m.left+m.width/2,y:m.top+m.height*.58,r:m.width*.98,on:watching?1:0,tint:stage.shine[pose.index]}
@@ -289,7 +289,7 @@ export function journey(host,bot,hands,game){
     const grip=glass?'none':'';if(host.style.touchAction!==grip)host.style.touchAction=grip
     host.style.pointerEvents=hands.away||flight>.7||near>.08||g>0||inside&&!act?.floating?'none':'auto'
     host.style.transform='translate3d('+(x-width/2)+'px,'+(cy-width/2)+'px,0) scale('+width/start.w+')'
-    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,
+    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
       // How near it is, how far it has turned to face you, and whether its screen is there to be read.
       near:inside&&!g?0:near,close:inside?soft((far-.25)/.75):soft(near/.72),read:!!p.reading}
   }

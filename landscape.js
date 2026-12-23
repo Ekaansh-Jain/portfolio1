@@ -51,6 +51,9 @@
     const H=innerHeight,still=reduced.matches,mobile=narrow.matches
     const boxes=pages.map(node=>node.getBoundingClientRect())
     const slots=art.map(geometry)
+    // Where those places are once their section has come to a stop. The robot heads for
+    // that, so it crosses the window in one go while the pages change underneath it.
+    const settled=[history,wins].map((node,i)=>({...slots[i],y:slots[i].y-node.getBoundingClientRect().top}))
     const stampAnchor=geometry(sun),frame=lake.getBoundingClientRect()
     const base=stage.getBoundingClientRect()
     const intro=still?Number(scrollY>hero.offsetHeight*.5):smooth(scrollY/hero.offsetHeight)
@@ -58,8 +61,8 @@
       const y=boxes[i].top/H
       return still?Number(y<.5):smooth((begin-y)/(begin-end))
     }
-    const enter=phase(0,1,mobile?.12:.27)
-    let award=phase(1,.91,.09)
+    const enter=phase(0,1,mobile?.12:.05)
+    let award=mobile?phase(1,.91,.09):phase(1,1,.05)
     const stack=phase(2,.97,.06),mail=phase(3,1,.02)
     // The names are up from when it has arrived until just before it has to go.
     const reading=stack>.985&&boxes[3].top>H*1.12
@@ -79,7 +82,7 @@
       // On narrow screens each section keeps its own place for the robot.
       award=Number(slots[0].y < -slots[0].w*.5 || slots[1].y<H*.84)
       dock=slots[award]
-    }else dock=blend(slots[0],slots[1],award)
+    }else dock=blend(settled[0],settled[1],award)
     index=stack>.5?2:award>.5?1:0
     // The television arrives once and then simply leaves with the page. As it goes,
     // it switches itself off.

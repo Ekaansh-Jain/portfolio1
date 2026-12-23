@@ -5,7 +5,8 @@ import {studio} from './model.js'
 export const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const dialog=document.querySelector('dialog')
 
-export function theatre(canvas,{ratio=1.75,light}={}){
+// crop: how much of the height is drawn, counted from the top, when the rest is empty.
+export function theatre(canvas,{ratio=1.75,crop=1,light}={}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
   renderer.shadowMap.enabled=true
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(20,1,1,10)
@@ -14,12 +15,13 @@ export function theatre(canvas,{ratio=1.75,light}={}){
   let quality=1,raf=0,last=0,visible=false,slow=0,ready=false,heavy=false,scrolled=0
   addEventListener('scroll',()=>{scrolled=performance.now()},{passive:true})
   function fit(){
-    const w=canvas.clientWidth,h=canvas.clientHeight
+    const w=canvas.clientWidth,h=Math.round(canvas.clientHeight/crop)
     if(!w||!h)return
     view.W=w;view.H=h
     view.narrow=matchMedia('(max-aspect-ratio:6/5),(max-width:800px)').matches
     renderer.setPixelRatio(Math.min(devicePixelRatio,ratio)*quality)
-    renderer.setSize(w,h,false)
+    renderer.setSize(w,canvas.clientHeight,false)
+    if(crop<1)camera.setViewOffset(w,h,0,0,w,canvas.clientHeight)
     const far=h*2.7
     camera.fov=Math.atan(h/2/far)*360/Math.PI
     camera.aspect=w/h;camera.near=far*.35;camera.far=far*1.8

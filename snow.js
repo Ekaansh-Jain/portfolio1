@@ -35,13 +35,16 @@
     const burst=`
       attribute vec4 s;uniform vec2 view;uniform float t,ratio;uniform vec4 hand;varying float a,soft;
       void main(){
-        // hand.xy: where it was shaken off, hand.z: size of the robot
+        // hand.xy: where it was shaken off, hand.z: size of the robot, hand.w: from under
+        // its feet instead, as it lands
         float turn=s.x*6.2832,k=1.-exp(-t*3.2);
         vec2 q=hand.xy+vec2(cos(turn)*.27,-.17+sin(turn)*.05)*hand.z;
         q+=vec2(cos(turn)*(.35+s.y),-.28-s.z*.55)*hand.z*k+vec2(sin(t*3.+s.w*20.)*5.,t*t*hand.z*(.34+s.w*.3));
+        vec2 low=hand.xy+vec2(cos(turn)*.21,.27+sin(turn)*.035)*hand.z+vec2(cos(turn)*(.12+s.y*.34),-(.05+s.z*s.z*.2))*hand.z*k+vec2(0.,t*t*hand.z*(.1+s.w*.14));
+        q=mix(q,low,hand.w);
         gl_Position=vec4(q/view*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
         gl_PointSize=(2.+s.w*s.w*8.)*ratio*view.y/900.;soft=0.;
-        a=smoothstep(1.9,.8,t)*step(0.,t);
+        a=smoothstep(1.9,.8,t)*step(0.,t)*mix(1.,.8,hand.w);
       }`
     const paint='precision mediump float;varying float a,soft;void main(){float d=length(gl_PointCoord-.5)*2.;float k=a*mix(smoothstep(1.,.35,d),smoothstep(1.,.55,d)*(.6+.4*smoothstep(.4,.95,d)),soft);gl_FragColor=vec4(vec3(.985,.99,1.)*k,k);}'
     const build=vertex=>{
@@ -93,7 +96,7 @@
       if(shaken){
         const age=(now-shaken.at)/1000
         if(age>2)shaken=null
-        else{use(puff,age,[shaken.x,shaken.y,shaken.w,0]);gl.drawArrays(gl.POINTS,0,BURST)}
+        else{use(puff,age,[shaken.x,shaken.y,shaken.w,shaken.low]);gl.drawArrays(gl.POINTS,0,BURST)}
       }
       if(!still.matches)wake()
     }
@@ -111,7 +114,7 @@
     scene.addEventListener('shake',e=>{
       if(still.matches)return
       const r=scene.getBoundingClientRect()
-      shaken={x:e.detail.x-r.left,y:e.detail.y-r.top,w:e.detail.w,at:performance.now()}
+      shaken={x:e.detail.x-r.left,y:e.detail.y-r.top,w:e.detail.w,low:Number(!!e.detail.low),at:performance.now()}
     })
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true})
     new IntersectionObserver(([e])=>{visible=e.isIntersecting;last=performance.now();wake()}).observe(canvas)
