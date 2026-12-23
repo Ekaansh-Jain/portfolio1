@@ -110,6 +110,8 @@ export function instrument(ctx,out){
     medal:i=>bell(0,[880,988,1174,784][i]||880,.062,1.3),
     lights:()=>{for(let i=0;i<15;i++)tone(i*.062,C[[0,2,4,5,7,9,10,12][i%8]]*(i>7?4:2),.18,.022+.01*Math.random())},
     key:i=>{tone(0,C[i%10+2],.34,.06);tone(0,C[i%10+2]*2,.12,.02,'triangle')},
+    // Glass that has been rubbed until it is clean.
+    squeak:()=>{chirp(0,1700,2350,.07,{g:.035,over:0});chirp(.1,1900,2750,.09,{g:.035,over:0})},
     ripple:()=>water('drip',.13),
     splash:()=>water('splash',.42),
     rising:()=>water('rising',.26),

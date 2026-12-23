@@ -193,7 +193,7 @@ function dust(material,shared){
         if(wet>.002){
           float lit;
           beads=water(vPlace,normalize(vUpward),length(fwidth(vPlace))*.6,lit)*(1.-dusting);
-          damp=smoothstep(0.,.35,wet)*(1.-dusting);
+          damp=smoothstep(0.,.35,wet*here)*(1.-dusting);
           diffuseColor.rgb*=(1.-.1*damp)*max(.45,1.+lit*(1.-dusting));
           #ifndef USE_CLEARCOAT
             roughnessFactor=mix(roughnessFactor,.08,max(beads.w,damp*.3));
@@ -239,7 +239,7 @@ function icy(material,shared){
     s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float frost;uniform sampler2D ice;uniform mat4 posed;varying vec2 vIce;varying vec3 vPlace,vUpward;'+NOISE+WATER)
       .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
         vec4 beads=vec4(0.);float damp=0.,lit=0.;
-        if(wet>.002){beads=water(vPlace,normalize(vUpward),length(fwidth(vPlace))*.6,lit);damp=smoothstep(0.,.35,wet);}`)
+        if(wet>.002){beads=water(vPlace,normalize(vUpward),length(fwidth(vPlace))*.6,lit);damp=smoothstep(0.,.35,wet*here);}`)
       .replace('#include <clearcoat_normal_fragment_maps>','#include <clearcoat_normal_fragment_maps>'+GLOSS)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         float frozen=0.;

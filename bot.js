@@ -12,6 +12,8 @@ import {createHands} from './hands.js'
 import {createGame,PANE} from './game.js'
 import {createNight} from './night.js'
 import {createFrost} from './frost.js'
+import {createPeek} from './peek.js'
+import {createTowel} from './towel.js'
 const host=document.querySelector('.bot')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const TAU=Math.PI*2
@@ -101,7 +103,8 @@ function init(){
   }
   const mood=temperament({host,bot,face,reduced})
   const hands=createHands({host,bot,reduced})
-  const travel=journey(host,bot,hands,game)
+  const towel=createTowel({body,host,bot,wet,reduced})
+  const travel=journey(host,bot,hands,game,towel)
   const night=createNight(bot)
   function stop(){game.leave();play('close')}
   arcade.querySelector('button').onclick=e=>{e.stopPropagation();stop()}
@@ -134,9 +137,10 @@ function init(){
     if(hidden!==absent){absent=hidden;canvas.style.visibility=hidden?'hidden':''}
     if(hidden){place.x=cx;moved=now;wake(200);return}
     if(night.busy){night.update(now);wake(200)}
-    if(hands.lively||game.open||game.light)wake(120)
+    if(hands.lively||game.open||game.light||towel.near)wake(120)
     place.x=cx;place.w=width
     game.update(dt,close)
+    mood.minding=towel.near
     if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},winter<.5?0:frost)
     const weary=still?0:mood.tired
     beacon.emissiveIntensity=night.busy?night.beacon:(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))
@@ -144,7 +148,7 @@ function init(){
     // while scrolling back and forth across the changeover.
     const small=width<(bufW===fullSide?280:360)
     // Next to the medals it gets ready to come closer: a buffer the shape of the window.
-    const W=innerWidth,H=innerHeight,ready=active===6||active===7||game.open||active===8&&near>0
+    const W=innerWidth,H=innerHeight,ready=active===6||active===7||game.open||towel.near||active===8&&near>0
     const fine=ready?Math.min(narrow.matches?2:Math.max(1.25,Math.min(devicePixelRatio,2)*.8),Math.sqrt(3.7e6/(W*H))):1
     const needW=ready?Math.round(W*fine):small?Math.min(720,fullSide):fullSide,needH=ready?Math.round(H*fine):needW
     // Swapping buffers costs a few frames, so it waits until the robot is standing still.
@@ -157,7 +161,13 @@ function init(){
     // The part of the window the canvas covers: the robot's own square, or once it is
     // too big for that, as much of it as can be seen.
     let rw=width,rh=width,rx=cx-width/2,ry=cy-width/2
-    if((near>0||active===6||drops.alive)&&water===null){
+    const spread=towel.shown&&bufW!==bufH
+    if(spread){
+      // All of the window, or while it only waits on its head as little of it as will do.
+      const k=towel.waiting&&water!==null?Math.min(1,width*1.42/Math.min(H,W*.82)):1
+      rw=W*k;rh=H*k;rx=Math.max(0,Math.min(W-rw,cx-rw/2));ry=Math.max(0,Math.min(H-rh,cy-width*.56))
+    }
+    else if((near>0||active===6||drops.alive)&&water===null){
       // With water in the air it has to cover all of the window.
       const shaped=bufW!==bufH,k=drops.wild&&shaped?1:Math.min(1,width/Math.min(W,H))
       rw=shaped?W*k:Math.min(W,width);rh=shaped?H*k:Math.min(H,width)
@@ -166,7 +176,7 @@ function init(){
       if(!near&&!drops.wild&&(drops.alive||thaw&&frost>0)){ry=cy-width/2;rh=Math.max(rh,Math.min(H-ry,width*POOL))}
     }
     // In the river there has to be room underneath for its reflection.
-    if(water!==null){rh=width*1.38;wake(120)}
+    if(water!==null){if(!spread)rh=width*1.38;wake(120)}
     // Coming closer is a real move of the camera, so the curve of the glass opens up.
     const from=9+(NEAR-9)*near
     camera.position.z=from
@@ -174,7 +184,7 @@ function init(){
     camera.setViewOffset(width,width,rx-(cx-width/2),ry-(cy-width/2),rw,rh)
     // Only as much of the buffer is used as the window can show, with a little to spare.
     // It changes with the robot's size, and costs nothing to change.
-    const dense=water!==null||drops.wild||still?99:Math.min(devicePixelRatio,2)*1.3
+    const dense=water!==null||drops.wild||spread||still?99:Math.min(devicePixelRatio,2)*1.3
     const useW=Math.min(bufW,Math.ceil(rw*dense)),useH=Math.min(bufH,Math.ceil(rh*dense))
     renderer.clear()
     renderer.setViewport(0,bufH-useH,useW,useH)
@@ -211,6 +221,13 @@ function init(){
       body.rotation.z-=leaning*.17*pat;body.rotation.x+=.1*pat
       body.position.y-=(.05+.018*Math.sin(t*10.4))*pat
     }
+    // Rubbed with a towel, it gives a little and comes back.
+    const {sway}=towel
+    if(sway.press>.002){
+      body.rotation.y+=(sway.x*.13+sway.vx*.2)*sway.press;body.rotation.z-=(sway.x*.05+sway.vx*.1)*sway.press;body.rotation.x+=.05*sway.press
+      body.position.x+=sway.vx*.07*sway.press
+    }
+    if(towel.up&&water===null&&towel.drying<1)drops.drip(t,dt,26*wet.amount*(1-towel.drying)**2,body.position.x,body.position.y)
     // Shaking itself dry, from the shoulders it does not have. The drops leave on the swing.
     if(shake){
       const beat=shaken*TAU*SHAKE.beat,swing=Math.sin(beat),whip=Math.cos(beat)
@@ -251,7 +268,8 @@ function init(){
     else frost=Math.min(1,frost+dt/20)
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
     body.updateMatrixWorld()
-    wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
+    wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0,drying:towel.drying},body.matrixWorld)
+    towel.update(dt,t,{cx,cy,width,ready:bufW!==bufH})
     winterly.update(frost,t,chill,still,thaw)
     // While it floats, a drop gathers under one ear, then under the other, and makes a
     // small ring where it lands.
@@ -330,6 +348,29 @@ function init(){
     renderer.setScissorTest(false)
     if(water!==null&&line>0)shore.draw(bufW,bufH,level,bufW*(cx-rx)/rw,across,down,still?2:t,mirror)
   }
+
+  // The robot by itself, for the page about a project: drawn in a corner of the buffer and
+  // copied from there.
+  const other={x:0,y:0,open:1,still:false,joy:.6,tired:0,cold:0},spring={v:0,x:0,was:0}
+  function paint(pen,size,{y,yaw,pitch,roll,look,open},dt){
+    const S=Math.min(size,bufW,bufH),now=performance.now(),t=now*.001
+    camera.position.z=9;camera.fov=32;camera.clearViewOffset();camera.aspect=1;camera.updateProjectionMatrix()
+    body.rotation.set(pitch,yaw,roll);body.position.set(0,y,0);body.scale.setScalar(1)
+    spring.v+=(-spring.x*190-spring.v*6-(y-spring.was)/dt*2.6-(roll+yaw*.5)*3)*dt;spring.was=y;spring.x=Math.max(-.5,Math.min(.5,spring.x+spring.v*dt))
+    antenna.rotation.set(0,0,spring.x)
+    beacon.emissiveIntensity=.3+.15*Math.sin(t*4)
+    glass.envMapIntensity=.82;glass.clearcoat=1
+    names.visible=cabinet.visible=false
+    face.material.uniforms.power.value=1
+    body.updateMatrixWorld()
+    wet.update(dt,t,{afloat:false,shake:0,close:0,still:false},body.matrixWorld);winterly.update(frost,t,0,false,thaw)
+    other.x=look.x;other.y=look.y;other.open=open
+    face.update(other,dt,Math.max(0,Math.min(1,(S*.391/60-1.5)/1.5)))
+    renderer.clear();renderer.setViewport(0,bufH-S,S,S);renderer.render(scene,camera)
+    pen.clearRect(0,0,size,size)
+    pen.drawImage(canvas,0,0,S,S,0,0,size,size)
+  }
+  createPeek({bot,paint,redraw:()=>draw(),reduced})
 
   renderer.autoClear=false
   canvas.id='objects'

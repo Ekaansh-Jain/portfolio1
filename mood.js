@@ -109,7 +109,8 @@ export function temperament({host,bot,face,reduced}){
     if(idle>bed&&!face.busy){asleep=true;bot.show({face:'sleepy'});return}
     // Resting the pointer on it for a while makes it bashful.
     if(lingering&&t-lingering>1500&&t-poked>2500&&t-moved>260){lingering=t+15000;react('shy',1700,8000)}
-    if(t<next||face.busy)return
+    // Under a towel it has something better to do.
+    if(t<next||face.busy||s.minding)return
     next=t+(where.active===8?4200:7500)+Math.random()*(where.active===8?1800:4000)
     const list=pastimes[where.active]
     if(where.active===5&&frost>.75)bot.feel(turn++%3===1?'brr':'cold',2500)

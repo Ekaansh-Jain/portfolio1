@@ -4,6 +4,7 @@ import * as T from './vendor/three.module.min.js'
 import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js'
 import {theatre,drawing,carve,later,reduced} from './kit.js'
 import {createHoar} from './hoar.js'
+import {around,reverse} from './engrave.js'
 import {play} from './sound.js'
 
 const section=document.querySelector('.wins'),stage=document.querySelector('#stage')
@@ -35,21 +36,9 @@ function strike(g,size,award,tone){
   disc(.625,tone.rim);disc(.572,tone.field)
   tone.turned?.(g,c,R)
   g.fillStyle=tone.raised;g.textAlign='center';g.textBaseline='middle'
-  const around=(text,middle,flip,px)=>{
-    g.font='700 '+px*R+'px "Helvetica Neue",Arial,sans-serif'
-    const chars=[...text],gap=.024*R,wide=chars.map(ch=>g.measureText(ch).width+gap),r=.742*R
-    const span=wide.reduce((x,y)=>x+y,0)/r
-    let a=middle+(flip?1:-1)*span/2
-    chars.forEach((ch,i)=>{
-      const half=wide[i]/2/r*(flip?-1:1)
-      a+=half
-      g.save();g.translate(c+Math.cos(a)*r,c+Math.sin(a)*r);g.rotate(a+(flip?-1:1)*Math.PI/2);g.fillText(ch,0,0);g.restore()
-      a+=half
-    })
-    return span
-  }
-  const top=around(org.toUpperCase(),-Math.PI/2,false,org.length>13?.128:.152)
-  const low=around(words[rank]+' '+year,Math.PI/2,true,.132)
+  const set=(text,middle,flip,px)=>around(g,c,R,text,middle,flip,px)
+  const top=set(org.toUpperCase(),-Math.PI/2,false,org.length>13?.128:.152)
+  const low=set(words[rank]+' '+year,Math.PI/2,true,.132)
   // Laurel in the space that is left on either side.
   for(const side of [-1,1]){
     const from=Math.PI/2-low/2-.13,to=-(Math.PI/2-top/2)+.13,n=Math.max(2,Math.floor((from-to)/.135))
@@ -84,7 +73,7 @@ const rosette=(style,width)=>(g,c,R)=>{
   g.restore()
 }
 
-function medal(award,look,renderer){
+function medal(award,look,renderer,i){
   const group=new T.Group()
   const {normal,crevice}=carve(renderer,1024,(g,s)=>strike(g,s,award,{band:'#4a4a4a',ray:'#555',rim:'#a4a4a4',raised:'#e6e6e6',field:'#3a3a3a'}),{depth:1.55,shade:.62})
   const map=drawing(1024,1024,(g,s)=>{
@@ -96,6 +85,14 @@ function medal(award,look,renderer){
   const finish=drawing(1024,1024,(g,s)=>strike(g,s,award,{band:'rgb(0,112,255)',ray:'rgb(0,74,255)',rim:'rgb(0,40,255)',raised:'rgb(0,36,255)',field:'rgb(255,112,0)'}),false)
   const struck=new T.MeshPhysicalMaterial({map,normalMap:normal,normalScale:new T.Vector2(1,1),aoMap:crevice,aoMapIntensity:1,roughnessMap:finish,metalnessMap:finish,roughness:1,metalness:1,clearcoat:1,clearcoatMap:finish,clearcoatRoughness:.04})
   const metal=new T.MeshStandardMaterial({color:look.metal,metalness:1,roughness:.16})
+  // The back: nothing but metal, frosted where it is low and polished where it is high.
+  const px=innerWidth<800?512:1024,back=carve(renderer,px,(g,s)=>reverse(g,s,i,award,h=>{const v=38+h*196|0;return `rgb(${v},${v},${v})`},true),{depth:1.7*px/1024,shade:.7})
+  // Darkened where it is low, as if it had been handled for years, and bright where it is high.
+  const dark=new T.Color(look.deep).multiplyScalar(.3),deep=new T.Color(look.deep).multiplyScalar(.82),plain=new T.Color(look.metal),shine=new T.Color(look.shine),tone=new T.Color()
+  const patina=h=>'#'+(h<.12?tone.copy(dark).lerp(deep,Math.max(0,h)/.12):h<.6?tone.copy(deep).lerp(plain,(h-.12)/.48):tone.copy(plain).lerp(shine,Math.min(1,(h-.6)/.35))).getHexString()
+  const aged=drawing(px,px,(g,s)=>reverse(g,s,i,award,patina,false))
+  const polish=drawing(px,px,(g,s)=>reverse(g,s,i,award,h=>`rgb(0,${(.47-.34*Math.min(1,h*1.25))*255|0},255)`),false)
+  const cut=new T.MeshStandardMaterial({map:aged,metalness:1,roughness:1,roughnessMap:polish,normalMap:back.normal,aoMap:back.crevice,aoMapIntensity:1})
   // A stepped rim with a milled edge, like a coin.
   const t=.1,profile=[[.905,t*.72],[.915,t*.86],[.93,t*.94],[.944,t*1.16],[.958,t*1.24],[.975,t*1.18],[.99,t*.94],[1,t*.68],[1,0]]
   const geometry=new T.LatheGeometry([...profile,...profile.slice(0,-1).reverse().map(([x,y])=>[x,-y])].reverse().map(p=>new T.Vector2(...p)),540),p=geometry.attributes.position
@@ -108,7 +105,7 @@ function medal(award,look,renderer){
   const o=new T.Vector3(),field=new T.RingGeometry(.0001,.932,128,10),q=field.attributes.position,w=field.attributes.normal
   for(let i=0;i<q.count;i++){o.set(q.getX(i)*.3,q.getY(i)*.3,1).normalize();w.setXYZ(i,...o)}
   for(const side of [1,-1]){
-    const face=new T.Mesh(field,struck)
+    const face=new T.Mesh(field,side>0?struck:cut)
     face.position.z=side*t*.8
     if(side<0)face.rotation.y=Math.PI
     group.add(face)
@@ -122,7 +119,7 @@ function medal(award,look,renderer){
   const core=new T.Mesh(new T.CircleGeometry(.94,48),new T.MeshBasicMaterial({side:T.DoubleSide}))
   group.add(core)
   for(const o of [edge,lug,eye,core])o.castShadow=true
-  return {group,surfaces:[[struck,true],[metal,false]]}
+  return {group,surfaces:[[struck,true],[cut,true],[metal,false]]}
 }
 
 // Grosgrain: fine cross ribs, a stitched edge, and stripes woven in.
@@ -168,11 +165,11 @@ function open(){
   scene.add(rail)
   const clasps=new T.MeshStandardMaterial({color:0xd6d2cc,metalness:1,roughness:.22})
   const hung=AWARDS.map((award,i)=>{
-    const strap=ribbon(looks[i]),{group:body,surfaces}=medal(award,looks[i],renderer)
+    const strap=ribbon(looks[i]),{group:body,surfaces}=medal(award,looks[i],renderer,i)
     const clasp=new T.Mesh(new RoundedBoxGeometry(.74,.1,.12,5,.045),clasps)
     clasp.castShadow=true
     scene.add(strap.mesh,body,clasp)
-    return {strap,body,clasp,surfaces,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1}
+    return {strap,body,clasp,surfaces,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1,way:i%2?-1:1,turned:false,away:true}
   })
   const hoar=createHoar(scene,hung)
   let railY=0,railR=6,chosen=0
@@ -230,6 +227,8 @@ function open(){
     const tip=m.push*.9,drop=m.R*1.32*Math.cos(tip)
     m.body.position.set(m.x+ex+Math.sin(m.lean)*drop,-railY+ey-Math.cos(m.lean)*drop,ez+Math.sin(tip)*m.R*1.32)
   }
+  // Always on round the same way.
+  const turn=m=>{m.turned=!m.turned;m.goal+=Math.PI*m.way}
   let lowered=null,lastTop=null,hx=0,over=-1
   // While the robot is in front of them they are not drawn at all.
   view.covered=()=>stage.choreography?.stack>=1
@@ -243,6 +242,9 @@ function open(){
     else if(lowered===null&&box.top<view.H*.62)lowered=t
     else if(lowered===null&&box.bottom<view.H)lowered=-9
     hung.forEach((m,i)=>{
+      // They wait with their backs to you, and turn round as they are let down.
+      m.away=lowered===null||t-lowered<=i*.085
+      if(m.away&&m.turned)turn(m)
       // The page is what they hang from: scrolling it sets them moving.
       m.pv+=Math.max(-40,Math.min(40,scroll))*.0026
       m.sv+=Math.max(-40,Math.min(40,scroll))*.00025*(1+(i%2)*.25)
@@ -253,11 +255,11 @@ function open(){
         m.lean+=m.lv*h
         m.pv+=(-m.push*m.rate**2*1.6-m.pv*3)*h
         m.push+=m.pv*h
-        const aim=m.goal+Math.sin(t*.53+i*2.1)*.05+(over===i?(hx-m.x)/m.R*.26:0)
+        const aim=m.goal-(m.away?Math.PI*m.way:0)+Math.sin(t*.53+i*2.1)*.05+(over===i?(hx-m.x)/m.R*.26:0)
         m.yv+=((aim-m.yaw)*7.5-m.yv*4.6)*h
         m.yaw+=m.yv*h
         // Let down once, and drawn up out of the way when the robot comes forward.
-        const rest=lowered!==null&&t-lowered>i*.085?1-.62*Math.min(1,(stage.choreography?.stack||0)*1.5):.34
+        const rest=!m.away?1-.62*Math.min(1,(stage.choreography?.stack||0)*1.5):.34
         m.ov+=((rest-m.out)*58-m.ov*13)*h
         m.out+=m.ov*h
       }else{m.yaw=m.goal;m.out=1}
@@ -283,7 +285,10 @@ function open(){
   section.addEventListener('pointerleave',()=>{over=-1})
   section.addEventListener('award',e=>{
     const i=chosen=e.detail,m=hung[i]
-    if(!reduced.matches){m.goal+=TAU*(i%2?-1:1);m.yv+=(i%2?-1:1)*2;m.pv-=.35;m.sv+=(i%2?-1:1)*.12}
+    // A press turns it over, another turns it back, and only one shows its back at a time.
+    for(const other of hung)if(other!==m&&other.turned)turn(other)
+    turn(m)
+    if(!reduced.matches){m.yv+=m.way*2.4;m.pv-=.35;m.sv+=m.way*.12}
     if(!reduced.matches&&hoar.toss(i,performance.now()/1000))play('snow')
     view.wake()
   })

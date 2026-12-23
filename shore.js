@@ -60,7 +60,8 @@ export function createShore(renderer){
       uniforms.size.value.set(bufW,tall);uniforms.base.value=base;uniforms.line.value=line
       uniforms.wide.value.set(w,h,middle);uniforms.t.value=t%900;uniforms.mirror.value=mirror
       renderer.setScissorTest(true)
-      renderer.setScissor(0,0,bufW,Math.min(bufH,Math.ceil(line+h*.05)))
+      const left=Math.max(0,Math.floor(middle-w*.7))
+      renderer.setScissor(left,0,Math.min(bufW-left,Math.ceil(w*1.4)),Math.min(bufH,Math.ceil(line+h*.05)))
       renderer.render(scene,camera)
       renderer.setScissorTest(false)
     }
