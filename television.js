@@ -298,7 +298,7 @@ function open(){
       view.wake()
     }catch{reels[i]=fetching[i]=null}
   }
-  let U=1,cx=0,cy=0,px=0,py=0,yaw=0,pitch=0,yv=0,pv=0,turn=0,tv=0,warm=0,hot=-1,first=true
+  let U=1,cx=0,cy=0,px=0,py=0,yaw=0,pitch=0,yv=0,pv=0,turn=0,tv=0,warm=0,hot=-1,first=true,latch=-1,latching=0
   const spot=new T.Vector3(),seat={x:-1,y:-1}
   function project(x,y,z){
     body.updateWorldMatrix(true,false)
@@ -351,7 +351,7 @@ function open(){
     dial.rotation.y=-turn;dial.scale.setScalar(dial.scale.x+(.88+.035*keen-dial.scale.x)*Math.min(1,dt*12))
     let busy=Math.abs(.88+.035*keen-dial.scale.x)>.001||visitor.here||held||hole.z>0||wave.z<2.4||Math.abs(yv)+Math.abs(pv)+Math.abs(tv)>.0015||Math.abs(aimY-yaw)+Math.abs(goal-turn)>.002||warm>.001&&warm<.996
     buttons.forEach((q,n)=>{
-      const down=n===on?1:0
+      const down=n===(latch<0?on:latch)?1:0
       q.v+=((down-q.in)*420-q.v*26)*dt;q.in+=q.v*dt
       q.lit+=(down-q.lit)*Math.min(1,dt*14);q.over+=((hot===n)-q.over)*Math.min(1,dt*14)
       if(still){q.in=q.lit=down}
@@ -380,9 +380,25 @@ function open(){
     seat.x=e.clientX;seat.y=e.clientY
     view.wake()
   },{passive:true})
+  // They go down under the finger, and not only once the picture has got there.
+  let held_=-1
+  const push=n=>{
+    const was=latch>=0?latch:stage.view?.on??-1
+    play('press',{i:n,was})
+    clearTimeout(latching);latch=n;buttons[n].v+=was===n?4.5:0;view.wake()
+  }
+  // Up to where it catches. It stays there until the channel it stands for is on.
+  const free=chosen=>{latching=setTimeout(()=>{latch=-1;view.wake()},chosen?800:0)}
   keys.forEach((el,n)=>{
     el.addEventListener('pointerenter',()=>{hot=n;view.wake()})
-    el.addEventListener('pointerleave',()=>{hot=-1;view.wake()})
+    el.addEventListener('pointerleave',()=>{hot=-1;if(held_===n){held_=-1;play('release',n);free(false)}view.wake()})
+    el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button){held_=n;push(n)}})
+    el.addEventListener('pointerup',()=>{if(held_===n)play('release',n)})
+    // A finger may only be on its way down the page, so there it waits for the tap.
+    el.addEventListener('click',()=>{
+      if(held_!==n){push(n);setTimeout(play,95,'release',n)}
+      held_=-1;free(true)
+    })
   })
   stage.addEventListener('shown',view.wake)
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();machine.classList.remove('built');canvas.style.display='none';knob.remove();stage.perch=stage.glass=stage.tube=null})

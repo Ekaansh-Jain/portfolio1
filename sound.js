@@ -7,6 +7,28 @@ import {splash,rising,shaking,drip} from './water.js'
 export const SHAKE={beat:7.6,length:.92}
 const C=[261.63,293.66,329.63,392,440,523.25,587.33,659.25,784,880,1046.5,1174.7,1318.5,1568,1760]
 
+// A push button of moulded plastic in a hollow case, the kind that stays down. Each time
+// something in it knocks against something else, the parts ring for a few milliseconds:
+// pitch, how loud, and how long. Going down it touches, hits the bottom and catches.
+const PARTS=[[196,.5,.03],[437,.8,.021],[1130,1,.0105],[1870,.62,.0066],[2960,.5,.0042],[4650,.26,.0026]],CATCH=[[3380,.5,.016],[5210,.34,.011]]
+function button(rate,down){
+  const out=new Float32Array(Math.round(rate*.16))
+  const knock=(at,force,tune,parts,grit)=>{
+    const from=Math.round(at*rate);let low=0
+    for(let i=0;from+i<out.length;i++){
+      const t=i/rate;let v=0
+      for(const [f,a,d] of parts)v+=Math.sin(6.2832*f*tune*t)*a*Math.exp(-t/d)
+      // The knock itself is a grain of noise, over before it can be heard as one.
+      low+=((Math.random()*2-1)-low)*.55
+      out[from+i]+=(v*.36*Math.min(1,t*2600)+low*grit*Math.exp(-t/.0011))*force
+    }
+  }
+  if(down){knock(0,.34,1.22,PARTS,.9);knock(.019,1,1,PARTS,1.1);knock(.031,.17,1,CATCH,.3)}
+  else{knock(0,.2,1.05,CATCH,.4);knock(.009,.62,1.27,PARTS,.9)}
+  for(let i=1;i<=200;i++)out[out.length-i]*=i/200
+  return out
+}
+
 export function instrument(ctx,out){
   // A small room, so nothing sounds as if it came out of a calculator.
   const bus=ctx.createGain(),wet=ctx.createGain(),room=ctx.createConvolver(),soft=ctx.createDynamicsCompressor()
@@ -70,6 +92,13 @@ export function instrument(ctx,out){
     s.playbackRate.value=name==='shaking'?1:.94+Math.random()*.13
     s.connect(v).connect(bus);s.start(now)
   }
+  const buttons=[true,false].map(down=>{const d=button(ctx.sampleRate,down),b=ctx.createBuffer(1,d.length,ctx.sampleRate);b.copyToChannel(d,0);return b})
+  function push(down,at,i,g){
+    const s=ctx.createBufferSource(),v=ctx.createGain()
+    // No two buttons are quite the same, and none is pressed the same way twice.
+    s.buffer=buttons[down?0:1];s.playbackRate.value=(.95+i*.028)*(1+(Math.random()-.5)*.024)
+    v.gain.value=g*(.94+Math.random()*.12);s.connect(v).connect(bus);s.start(now+at)
+  }
   const voices={
     calm:()=>chirp(0,620,700,.08,{g:.07}),
     joy:()=>{chirp(0,740,1090,.09);chirp(.11,1040,1480,.15)},
@@ -122,6 +151,9 @@ export function instrument(ctx,out){
     jingle:(k=.5)=>{for(const [f,g] of [[3136,.011],[4190,.012],[5274,.009],[6645,.006]]){tone(0,f*(.99+Math.random()*.02),.13,g*k);tone(.055,f*(.99+Math.random()*.02),.09,g*k*.55)}},
     bass:f=>{tone(0,f,.24,.045,'triangle');tone(0,f*2,.12,.014)},
     // ---- things on the page ----
+    // The buttons of the television. Only one can be down, so another one jumps up.
+    press:({i,was})=>{push(true,0,i,.3);if(was>=0&&was!==i)push(false,.047,was,.13)},
+    release:i=>push(false,0,i,.2),
     tick:()=>tone(0,2350,.03,.012),
     show:i=>[[0,4,7],[2,5,9],[4,7,10],[5,7,12],[2,7,11]][i].forEach((k,j)=>tone(j*.075,C[k]*2,.3,.026)),
     open:()=>{noise(0,.34,{from:420,to:2400,g:.042,q:.7,rise:.09});tone(.12,C[5],.3,.05);tone(.2,C[8],.42,.05)},
