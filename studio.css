@@ -452,6 +452,7 @@ dialog figure img{display:block;width:100%;height:100%;object-fit:cover;border-r
 .arrived:after{opacity:0;transition:opacity .7s ease-out}
 /* The robot can be picked up. */
 .bot.held{cursor:grabbing;clip-path:none}
+.bot.ball{cursor:pointer}
 /* The game at the end. */
 .letter,#contact .signature{transition:opacity .4s,visibility 0s}
 .arcade{position:absolute;inset:0;z-index:2;visibility:hidden;opacity:0;color:#fff8eb;transition:opacity .3s,visibility 0s .3s}

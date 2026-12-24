@@ -119,7 +119,7 @@ function medal(award,look,renderer,i){
   const core=new T.Mesh(new T.CircleGeometry(.94,48),new T.MeshBasicMaterial({side:T.DoubleSide}))
   group.add(core)
   for(const o of [edge,lug,eye,core])o.castShadow=true
-  return {group,surfaces:[[struck,true],[cut,true],[metal,false]]}
+  return {group,cut,surfaces:[[struck,true],[cut,true],[metal,false]]}
 }
 
 // Grosgrain: fine cross ribs, a stitched edge, and stripes woven in.
@@ -145,6 +145,38 @@ function ribbon(look){
   return {mesh,geometry,rows,cols}
 }
 
+// What the back of a medal shows of the robot: a small bent picture of it, tinted by the
+// metal and broken up by whatever is cut into it.
+function mirror(cut){
+  const twin={on:{value:0},at:{value:new T.Vector3(0,0,.3)},tilt:{value:0},open:{value:1}},snowed=cut.onBeforeCompile
+  cut.onBeforeCompile=(s,renderer)=>{
+    snowed(s,renderer)
+    Object.assign(s.uniforms,{twinOn:twin.on,twinAt:twin.at,twinTilt:twin.tilt,twinOpen:twin.open})
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      uniform float twinOn,twinTilt,twinOpen;uniform vec3 twinAt;
+      float slab(vec2 q,vec2 half_,float r){vec2 d=abs(q)-half_+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}`)
+      .replace('#include <opaque_fragment>',`
+        if(twinOn>.004){
+          // Which way the light that reaches the eye from here has come.
+          vec3 way=reflect(-normalize(vViewPosition),normalize(mix(nonPerturbedNormal,normal,.1)));
+          vec2 q=(way.xy/max(.2,way.z)-twinAt.xy)/twinAt.z;
+          float cs=cos(twinTilt),sn=sin(twinTilt);q=vec2(cs*q.x+sn*q.y,cs*q.y-sn*q.x);
+          float soft=.045+roughnessFactor*.12;
+          float shell=smoothstep(soft,-soft,slab(q,vec2(1.,.76),.42)),pane=smoothstep(soft,-soft,slab(q,vec2(.8,.56),.3));
+          float ears=smoothstep(soft,-soft,slab(q,vec2(1.17,.36),.12)),ball=smoothstep(soft,-soft,length(q-vec2(0.,1.13))-.12),mast=smoothstep(soft,-soft,slab(q-vec2(0.,.88),vec2(.035,.2),.02));
+          vec2 e=vec2(abs(q.x)-.36,q.y-.03);float eyes=smoothstep(soft,-soft*.4,slab(e,vec2(.13,.27*twinOpen+.02),.12));
+          vec3 lit=vec3(1.,.21,.03)*(.62+.5*smoothstep(-.8,.8,q.y));
+          vec3 seen=mix(lit,vec3(.012),pane);seen=mix(seen,vec3(1.5,1.35,1.05),eyes*pane);
+          float cover_=max(max(shell,ears*.9),max(ball,mast*.7))*twinOn*(1.-powder)*mix(.9,.66,smoothstep(.12,.5,roughnessFactor));
+          vec3 tint=diffuseColor.rgb/max(.001,max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)));
+          outgoingLight=mix(outgoingLight,seen*mix(vec3(1.),tint,.5)+outgoingLight*.16,cover_);
+        }
+        #include <opaque_fragment>`)
+  }
+  cut.needsUpdate=true
+  return twin
+}
+
 function open(){
   const canvas=section.querySelector('.props')
   let view
@@ -165,13 +197,13 @@ function open(){
   scene.add(rail)
   const clasps=new T.MeshStandardMaterial({color:0xd6d2cc,metalness:1,roughness:.22})
   const hung=AWARDS.map((award,i)=>{
-    const strap=ribbon(looks[i]),{group:body,surfaces}=medal(award,looks[i],renderer,i)
+    const strap=ribbon(looks[i]),{group:body,surfaces,cut}=medal(award,looks[i],renderer,i)
     const clasp=new T.Mesh(new RoundedBoxGeometry(.74,.1,.12,5,.045),clasps)
     clasp.castShadow=true
     scene.add(strap.mesh,body,clasp)
-    return {strap,body,clasp,surfaces,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1,way:i%2?-1:1,turned:false,away:true}
+    return {strap,body,clasp,surfaces,cut,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1,way:i%2?-1:1,turned:false,away:true}
   })
-  const hoar=createHoar(scene,hung)
+  const hoar=createHoar(scene,hung),twins=hung.map(m=>mirror(m.cut))
   let railY=0,railR=6,chosen=0
   view.resize=()=>{
     const {W,H}=view,box=canvas.getBoundingClientRect()
@@ -228,7 +260,7 @@ function open(){
     m.body.position.set(m.x+ex+Math.sin(m.lean)*drop,-railY+ey-Math.cos(m.lean)*drop,ez+Math.sin(tip)*m.R*1.32)
   }
   // Always on round the same way.
-  const turn=m=>{m.turned=!m.turned;m.goal+=Math.PI*m.way}
+  const turn=m=>{m.turned=!m.turned;m.goal+=Math.PI*m.way;stage.flipped=hung.findIndex(o=>o.turned)}
   let lowered=null,lastTop=null,hx=0,over=-1
   // While the robot is in front of them they are not drawn at all.
   view.covered=()=>stage.choreography?.stack>=1
@@ -266,6 +298,17 @@ function open(){
       weave(m)
     })
     hoar.update(dt,t,reduced.matches)
+    // The robot in the polished back. It comes in from its own side as it leans over.
+    const {vain}=stage
+    twins.forEach((twin,i)=>{
+      const k=vain?.i===i?vain.k:0
+      twin.on.value=k
+      if(!k)return
+      const m=hung[i],dx=(vain.x-box.left-m.body.position.x)/m.R,dy=-(vain.y-box.top+m.body.position.y)/m.R
+      twin.at.value.set(Math.sign(dx)*(.2+.45*(1-k)),Math.max(-.12,Math.min(.06,dy*.05))-.03,.16+.05*k)
+      twin.tilt.value=vain.roll*1.4
+      twin.open.value=(t*.31+i*.3)%1<.045?.1:1
+    })
     // The reflections drift with the pointer, so the metal is never flat.
     scene.environmentRotation.y+=((hx/view.W-.5)*.9+Math.sin(t*.21)*.16-scene.environmentRotation.y)*Math.min(1,dt*2.4)
     const m=hung[chosen]
@@ -291,6 +334,16 @@ function open(){
     if(!reduced.matches){m.yv+=m.way*2.4;m.pv-=.35;m.sv+=m.way*.12}
     if(!reduced.matches&&hoar.toss(i,performance.now()/1000))play('snow')
     view.wake()
+  })
+  // A sneeze goes through all of them, and takes the snow off the two nearest.
+  section.addEventListener('gust',e=>{
+    if(reduced.matches)return
+    const box=canvas.getBoundingClientRect(),x=e.detail.x-box.left,now=performance.now()/1000
+    const far=hung.map((m,i)=>[Math.abs(m.x-x),i]).sort((a,b)=>a[0]-b[0])
+    far.forEach(([d,i],n)=>{
+      const m=hung[i],k=Math.exp(-Math.max(0,d-e.detail.w*.5)/(e.detail.w*1.3))
+      setTimeout(()=>{m.sv+=Math.sign(m.x-x)*1.05*k;m.pv-=.55*k;m.yv+=m.way*1.5*k;if(n<2)hoar.toss(i,now+n*.05);view.wake()},40+n*70)
+    })
   })
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.body.classList.add('flat')})
   return view.begin()

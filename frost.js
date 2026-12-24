@@ -289,13 +289,14 @@ export function createFrost({body,antenna,beacon,glass,surfaces},wet){
   let warm=2
   return {
     // out: how long it has been out there. cold: how it feels. thaw: how long it has
-    // been back in the warm. All from 0 to 1. The ice on the glass is the first to go.
-    update(out,t,cold,still,thaw=0){
+    // been back in the warm. bare: how much of what was on the ball has been knocked off.
+    // All from 0 to 1. The ice on the glass is the first to go.
+    update(out,t,cold,still,thaw=0,bare=0){
       const depth=ease(0,1,out),on=depth>.004
       // Shown once while it is still dark, so that nothing has to be prepared later on.
       const first=warm>0&&warm--
-      cap.visible=bobble.visible=on||!!first
-      cap.morphTargetInfluences[0]=bobble.morphTargetInfluences[0]=depth
+      cap.visible=on||!!first;bobble.visible=on&&bare<.97||!!first
+      cap.morphTargetInfluences[0]=depth;bobble.morphTargetInfluences[0]=depth*(1-bare)
       shared.frost.value=on?depth:0;rime.frost.value=ease(.28,1,out)*(1-ease(0,.8,thaw));slush.value=ease(0,1,thaw)
       if(on||wet.amount){body.updateMatrixWorld();shared.upright.value.copy(body.matrixWorld).invert();tip.value.copy(antenna.matrixWorld).invert()}
       for(const s of puffs){

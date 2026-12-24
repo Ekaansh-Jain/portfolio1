@@ -111,7 +111,7 @@ export function temperament({host,bot,face,reduced}){
     if(lingering&&t-lingering>1500&&t-poked>2500&&t-moved>260){lingering=t+15000;react('shy',1700,8000)}
     if(t<next||face.busy)return
     next=t+(where.active===8?4200:7500)+Math.random()*(where.active===8?1800:4000)
-    const list=pastimes[where.active]
+    const list=where.active===6&&s.chilly?['sniffle']:pastimes[where.active]
     if(where.active===5&&frost>.75)bot.feel(turn++%3===1?'brr':'cold',2500)
     else if(s.joy<-.35)bot.feel(turn++%2?'sad':'grumpy',2100)
     else if(late&&where.active!==5&&turn++%2)bot.feel('sleepy',2300)

@@ -13,6 +13,7 @@ import {createGame,PANE} from './game.js'
 import {createNight} from './night.js'
 import {createFrost} from './frost.js'
 import {createPeek} from './peek.js'
+import {createTricks} from './tricks.js'
 const host=document.querySelector('.bot')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const TAU=Math.PI*2
@@ -84,6 +85,9 @@ function init(){
       if(pick==='joy'||pick==='stars')bot.spin()
     },
     get mood(){return mood},
+    // Snow on its head tickles once it is out of the cold.
+    get snowy(){return frost>.18},
+    sneeze:after=>tricks.sneeze(after),
     hearts
   }
   function hearts(few){
@@ -101,7 +105,7 @@ function init(){
     }
   }
   const mood=temperament({host,bot,face,reduced})
-  const hands=createHands({host,bot,reduced})
+  const hands=createHands({host,bot,reduced}),tricks=createTricks({host,bot,face,body,antenna,hands,reduced,scene})
   const travel=journey(host,bot,hands,game)
   const night=createNight(bot)
   function stop(){game.leave();play('close')}
@@ -138,7 +142,11 @@ function init(){
     if(hands.lively||game.open||game.light)wake(120)
     place.x=cx;place.w=width
     game.update(dt,close)
+    mood.chilly=tricks.chilly
     if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},winter<.5?0:frost)
+    if(!still)tricks.update(dt,t,{x:cx,y:cy,w:width,active,near,frost})
+    if(tricks.lively)wake(120)
+    const wild=drops.wild||tricks.airborne
     const weary=still?0:mood.tired
     beacon.emissiveIntensity=night.busy?night.beacon:(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))
     // Use a smaller buffer after landing. Hysteresis keeps the buffer stable
@@ -160,11 +168,11 @@ function init(){
     let rw=width,rh=width,rx=cx-width/2,ry=cy-width/2
     if((near>0||active===6||drops.alive)&&water===null){
       // With water in the air it has to cover all of the window.
-      const shaped=bufW!==bufH,k=drops.wild&&shaped?1:Math.min(1,width/Math.min(W,H))
+      const shaped=bufW!==bufH,k=wild&&shaped?1:Math.min(1,width/Math.min(W,H))
       rw=shaped?W*k:Math.min(W,width);rh=shaped?H*k:Math.min(H,width)
       rx=Math.max(0,Math.min(W-rw,cx-rw/2));ry=Math.max(0,Math.min(H-rh,cy-rh/2))
       // Thawing, it needs some room underneath for what falls off it.
-      if(!near&&!drops.wild&&(drops.alive||thaw&&frost>0)){ry=cy-width/2;rh=Math.max(rh,Math.min(H-ry,width*POOL))}
+      if(!near&&!wild&&(drops.alive||thaw&&frost>0)){ry=cy-width/2;rh=Math.max(rh,Math.min(H-ry,width*POOL))}
     }
     // In the river there has to be room underneath for its reflection.
     if(water!==null){rh=width*1.38;wake(120)}
@@ -175,7 +183,7 @@ function init(){
     camera.setViewOffset(width,width,rx-(cx-width/2),ry-(cy-width/2),rw,rh)
     // Only as much of the buffer is used as the window can show, with a little to spare.
     // It changes with the robot's size, and costs nothing to change.
-    const dense=water!==null||drops.wild||still?99:Math.min(devicePixelRatio,2)*1.3
+    const dense=water!==null||wild||still?99:Math.min(devicePixelRatio,2)*1.3
     const useW=Math.min(bufW,Math.ceil(rw*dense)),useH=Math.min(bufH,Math.ceil(rh*dense))
     renderer.clear()
     renderer.setViewport(0,bufH-useH,useW,useH)
@@ -212,6 +220,7 @@ function init(){
       body.rotation.z-=leaning*.17*pat;body.rotation.x+=.1*pat
       body.position.y-=(.05+.018*Math.sin(t*10.4))*pat
     }
+    body.rotation.x+=tricks.pitch;body.rotation.z+=tricks.roll;body.position.y+=tricks.y;body.position.z=tricks.z
     // Shaking itself dry, from the shoulders it does not have. The drops leave on the swing.
     if(shake){
       const beat=shaken*TAU*SHAKE.beat,swing=Math.sin(beat),whip=Math.cos(beat)
@@ -237,8 +246,11 @@ function init(){
 
     // The antenna lags behind every movement of the head.
     const yaw=body.rotation.y+body.position.y,roll=body.rotation.z+body.rotation.x*.4
-    speedX+=(-whipX*190-speedX*6.5-(yaw-lastYaw)/dt*7)*dt
-    speedZ+=(-whipZ*190-speedZ*6.5-(roll-lastRoll)/dt*24)*dt
+    // Flicked, it takes its time to come to rest.
+    const damp=6.5-4.4*tricks.ring
+    speedX+=(-whipX*190-speedX*damp-(yaw-lastYaw)/dt*7)*dt
+    speedZ+=(-whipZ*190-speedZ*damp-(roll-lastRoll)/dt*24)*dt+tricks.kick
+    tricks.kick=0
     lastYaw=yaw;lastRoll=roll
     whipX=Math.max(-.6,Math.min(.6,whipX+speedX*dt));whipZ=Math.max(-.7,Math.min(.7,whipZ+speedZ*dt))
     antenna.rotation.set(still?0:whipX*.5,0,still?0:whipZ+whipX*.5)
@@ -250,10 +262,12 @@ function init(){
     else if(winter<.5||spinning>1.2)frost=Math.max(0,frost-dt*(spinning>1.2?5:water!==null||game.open?2.5:near?1.1:1/THAW))
     // Slowly: first snow, then ice on the glass, and only then does it feel the cold.
     else frost=Math.min(1,frost+dt/20)
+    if(tricks.shed&&frost>tricks.left)frost=Math.max(tricks.left,frost-dt*7)
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
     body.updateMatrixWorld()
     wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
-    winterly.update(frost,t,chill,still,thaw)
+    winterly.update(frost,t,chill,still,thaw,tricks.bare)
+    tricks.flakes.update(t,useH)
     // While it floats, a drop gathers under one ear, then under the other, and makes a
     // small ring where it lands.
     if(within===1&&!still&&!game.open&&lifted<.5){
@@ -279,8 +293,8 @@ function init(){
     }else drip=null
     drops.update(t,[rx/W,1-(ry+rh)/H,rw/W,rh/H],Number(active!==8),active===6&&!drops.wild?1-(cy+width*(POOL-.56))/H:-1)
 
-    gaze.x+=(ex-gaze.x)*(1-Math.exp(-dt*12))
-    gaze.y+=(ey-gaze.y)*(1-Math.exp(-dt*12))
+    gaze.x+=((tricks.look?.x??ex)-gaze.x)*(1-Math.exp(-dt*12))
+    gaze.y+=((tricks.look?.y??ey)-gaze.y)*(1-Math.exp(-dt*12))
     gaze.open=still?1:1-.95*Math.pow(Math.max(0,Math.cos(t*1.5)),230)
     gaze.still=still;gaze.best=game.best
     // It shuts its eyes, and the names come on behind them. Leaving, the other way round.

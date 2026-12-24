@@ -40,7 +40,8 @@ export function theatre(canvas,{ratio=1.75,crop=1,light}={}){
     const again=view.frame(dt,now/1000)
     renderer.render(scene,camera)
     // Changing the size of the canvas is a hitch of its own: not in the middle of a scroll.
-    if(heavy&&now-scrolled>300){heavy=false;slow=0;quality*=.8;fit()}
+    // It also empties it, so it is drawn again at once.
+    if(heavy&&now-scrolled>300){heavy=false;slow=0;quality*=.8;fit();renderer.render(scene,camera)}
     if((again||heavy)&&!reduced.matches)view.wake()
   }
   view.wake=()=>{if(!raf&&visible&&ready)raf=requestAnimationFrame(tick)}

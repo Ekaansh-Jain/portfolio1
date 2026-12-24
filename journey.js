@@ -22,6 +22,8 @@ const chapters=[
 ]
 // Each medal gets its placing, then a face to go with it. Pleased, never laughing.
 const CUP='M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v2a4 4 0 0 0 4 4M17 5h4v2a4 4 0 0 1-4 4M12 15v4M8 21h8'
+// Shown the back of a medal, it sees itself in it, and likes what it sees.
+const ADMIRE=5.4
 const prizes=[
   [{face:'say',text:'1st',color:'#ffc53a',ms:1100},{face:'proud',ms:1900}],
   [{face:'draw',d:CUP,color:'#ffc53a',size:23,ms:1200},{face:'cool',ms:2700}],
@@ -46,6 +48,7 @@ export function journey(host,bot,hands,game){
   // clock: how long since it was asked to play, or since it was told to stop.
   let g=0,clock=0,wasT=0,wet=true,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false
   let peek=-9,inside=false,entered=-99,left=-99,plunged=true,surfaced=true,was=null
+  let mirrored=null,vain=0,tilt=0,toX=0,toY=0
   let active=-1,lastActive=-2,greet=null,landed=false,lean=0,impact=0,hover=0
   const quiet=()=>document.hidden||get('dialog').open
   stage.addEventListener('land',e=>{
@@ -63,8 +66,13 @@ export function journey(host,bot,hands,game){
   })
   wins.addEventListener('award',e=>{
     if(quiet())return
-    play('medal',e.detail);setTimeout(say,260,['proud','cool','wink','whistle'][e.detail])
-    bot.show(...prizes[e.detail])
+    const i=e.detail
+    play('medal',i);setTimeout(say,260,['proud','cool','wink','whistle'][i])
+    // By the end of this the medal knows which side it is showing.
+    queueMicrotask(()=>{
+      if(stage.flipped===i&&active===6){mirrored={i,at:wasT};bot.show({face:'curious',ms:1250},{...prizes[i][1],ms:2700})}
+      else bot.show(...prizes[i])
+    })
     impact=performance.now()
   })
   // Up close, the name being pointed at lights up on its screen.
@@ -248,10 +256,11 @@ export function journey(host,bot,hands,game){
     if(greet!==null&&!bot.mood.rushing){
       const back=greet>active,first=bot.mood.recover()
       greet=null
-      const hello=active===6?[{face:'wow',ms:800},{face:'proud',ms:2000}]
+      const hello=active===6?[{face:'wow',ms:800},...(bot.snowy?[]:[{face:'proud',ms:2000}])]
         :active===5?[...(back?[]:[{face:'wow',ms:700}]),...chapter(+past.dataset.step||0)]:active===-1?[{face:'joy',ms:1700}]:[]
       if(first.length||hello.length)bot.show(...first,...hello)
       bot.mood.greeted=active
+      if(active===6&&bot.snowy)bot.sneeze(1+first.reduce((sum,step)=>sum+step.ms/1000,0))
     }
     const since=t-impact/1000
     const bounce=!still&&impact&&since<.69?Math.sin(since*4.55)*Math.exp(-since*2):0
@@ -263,6 +272,18 @@ export function journey(host,bot,hands,game){
       width*=1+lean*.045*(1-stand)
       cy-=width*(bounce*.23*(1-stand*.8)+lean*.022*(1-stand))
     }
+    // Leaning over to a medal that is showing its back.
+    if(mirrored&&(stage.flipped!==mirrored.i||active!==6||p.stack>0||still||t-mirrored.at>ADMIRE))mirrored=null
+    if(mirrored||vain>.001){
+      const spot=stage.focus?.[6],step=1-Math.exp(-clamp((t-wasT)*20)/20*(mirrored?4.4:5.2)),up=mirrored&&t-mirrored.at>.22&&spot?1:0
+      if(up){
+        const dx=spot.x-x,way=clamp(Math.abs(dx)/(width*.7))*Math.sign(dx)
+        toX+=(way*width*.17-toX)*step;toY+=(-width*(mobile?.1:.2)-toY)*step;tilt+=(-way*.19+Math.sin((t-mirrored.at)*2.3)*.035-tilt)*step
+      }else{toX-=toX*step;toY-=toY*step;tilt-=tilt*step}
+      vain+=(up-vain)*step
+      x+=toX;cy+=toY
+      stage.vain=vain>.01?{i:mirrored?.i??stage.vain?.i,k:vain,x,y:cy,w:width,roll:tilt}:null
+    }else if(vain){vain=toX=toY=tilt=0;stage.vain=null}
     // Where a hand has taken it, away from where it belongs.
     const kind=inside?'water':watching||stand>.5?'floor':'air'
     const glass=watching&&!still&&!flight&&stage.tube&&r.top<=2?stage.glass?.():null
@@ -279,7 +300,7 @@ export function journey(host,bot,hands,game){
     // Where the television shines on the dots around it.
     stage.set={x:m.left+m.width/2,y:m.top+m.height*.58,r:m.width*.98,on:watching?1:0,tint:stage.shine[pose.index]}
     wasT=t
-    let look=watching?(.5-pose.dock)*1.05:0
+    let look=watching?(.5-pose.dock)*1.05:-tilt*1.5
     let focus=stage.focus?.[active]
     // Having landed, it has a look at what is on.
     if(watching&&!still&&t-peek<1.5&&!flight){focus={x:m.left+m.width*(1-pose.dock),y:m.top+m.height*.6};look=0}
@@ -289,7 +310,7 @@ export function journey(host,bot,hands,game){
     const grip=glass?'none':'';if(host.style.touchAction!==grip)host.style.touchAction=grip
     host.style.pointerEvents=hands.away||flight>.7||near>.08||g>0||inside&&!act?.floating?'none':'auto'
     host.style.transform='translate3d('+(x-width/2)+'px,'+(cy-width/2)+'px,0) scale('+width/start.w+')'
-    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
+    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll+tilt,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
       // How near it is, how far it has turned to face you, and whether its screen is there to be read.
       near:inside&&!g?0:near,close:inside?soft((far-.25)/.75):soft(near/.72),read:!!p.reading}
   }

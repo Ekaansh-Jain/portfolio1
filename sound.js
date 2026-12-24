@@ -100,6 +100,13 @@ export function instrument(ctx,out){
     into:()=>{chirp(0,1320,250,.46,{g:.085,wob:120,rate:13});[13,10,8,5].forEach((k,i)=>tone(.12+i*.075,C[k]*2,.2,.022))},
     outof:()=>{chirp(0,300,1380,.36,{g:.085,wob:90,rate:13});[5,8,10,13].forEach((k,i)=>tone(.06+i*.07,C[k]*2,.24,.022))},
     land:(k=1)=>{tone(0,96,.16,.16*k,'triangle');tone(0,58,.2,.16*k);noise(0,.06,{from:700,to:260,g:.05*k});chirp(.03,310,500,.13,{g:.05*k,wob:120,rate:20})},
+    // A knuckle on glass, and the answer from the inside.
+    tok:back=>{const f=back?610:980;tone(0,f,.055,back?.1:.075,'triangle');tone(0,f*2.32,.028,.03);noise(0,.018,{from:back?1500:2900,g:.05,q:1.6})},
+    // The ball on its spring, a note higher each time.
+    ping:i=>bell(0,C[[7,9,10,12,14,15][Math.min(5,i)]]*2,.036,1.25),
+    hitch:i=>{chirp(0,430+i*120,560+i*190,.13,{g:.06});noise(0,.14,{from:1500+i*300,to:3000,g:.012,q:.9,rise:.08})},
+    sneeze:()=>{noise(0,.3,{from:4200,to:520,g:.085,q:.6,rise:.006});chirp(0,1650,430,.2,{g:.095});chirp(.015,300,150,.2,{type:'triangle',g:.1,over:0})},
+    sniff:()=>noise(0,.13,{from:1300,to:3600,g:.022,q:1.1,rise:.09}),
     // ---- things on the page ----
     tick:()=>tone(0,2350,.03,.012),
     show:i=>[[0,4,7],[2,5,9],[4,7,10],[5,7,12],[2,7,11]][i].forEach((k,j)=>tone(j*.075,C[k]*2,.3,.026)),

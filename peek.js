@@ -1,12 +1,11 @@
-// While somebody reads about a project for a long time, the robot comes to see what is so
-// interesting. It rises behind the picture or the display, antenna first, reads a few
+// Soon after somebody has opened a project, the robot comes to see what is so interesting. It rises behind the picture or the display, antenna first, reads a few
 // lines along with them, looks up, and is gone again. It never comes up over any text.
 import {play,say} from './sound.js'
 const clamp=x=>Math.max(0,Math.min(1,x))
 const soft=x=>{x=clamp(x);return x*x*(3-2*x)}
 const back=x=>{x=clamp(x)-1;return 1+2.4*x*x*x+1.4*x*x}
 // Seconds of reading before the first time, and in between.
-const FIRST=16,AGAIN=[30,48]
+const FIRST=2.5,AGAIN=[30,48]
 
 export function createPeek({bot,paint,redraw,reduced}){
   const dialog=document.querySelector('dialog'),host=document.createElement('div'),canvas=document.createElement('canvas'),pen=canvas.getContext('2d')
@@ -85,7 +84,7 @@ export function createPeek({bot,paint,redraw,reduced}){
   setInterval(()=>{
     if(reduced.matches||document.hidden||!dialog.open||up)return
     read+=.5
-    if(read>=due&&performance.now()-scrolled>1100&&!come())due=read+2.5
+    if(read>=due&&performance.now()-scrolled>1100&&!come())due=read+1
   },500)
   dialog.addEventListener('caseopen',()=>{leave();read=0;due=FIRST})
   // What is on the canvas now is the peeping robot. Put the real one back before the page opens up.

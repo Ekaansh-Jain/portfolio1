@@ -197,6 +197,42 @@ export function createFace(wet){
       both((x,k)=>{path([x-k*-5+j,8.6],[x-k*4.6+j,14],[x-k*-5+j,19.4]);stroke(3)})
       g.beginPath();for(let i=0;i<=14;i++)g.lineTo(23.6+i*.92-j,23.6+Math.sin(i*1.25+t*30)*1.7);stroke(1.5)
     },
+    // Knocked on: it looks at the place, where the glass still rings, then answers from
+    // the inside. u and v say where, back when.
+    knock(t,a,s,{u=0,v=0,back=[]}){
+      const px=30+u*26,py=15+v*12.5,hit=Math.max(0,...back.map(x=>1-Math.abs(a-x)/.12))
+      const wide=ease(a*9)
+      both(x=>pill(x+u*4.6,EYE+v*3-1,10.6+wide*.8,(20.5+wide*1.4)*(1-.86*ease(hit*1.6))))
+      const ring=(q,c)=>{if(q<0||q>.6)return;const k=1-(1-q/.6)**2;g.globalAlpha=1-q/.6;g.beginPath();g.arc(px,py,1.5+k*13,0,TAU);stroke(1.9-k,c);g.globalAlpha=1}
+      ring(a,WARM);for(const x of back)ring(a-x,ORANGE)
+      if(a>(back[0]??9)-.05)smile(30+u*2,17.4,4.6,.13,1.5)
+      else{g.beginPath();g.ellipse(30+u*3,22.4,1.9,2.1,0,0,TAU);stroke(1.4)}
+    },
+    // Something tickles. Each breath goes in a little further.
+    sniff(t,a){
+      const n=ease((a-.12)*5)*.3+ease((a-.6)*5)*.3+ease((a-1.02)*5)*.4,j=n>.9?Math.sin(t*46)*.35:0
+      both((x,k)=>{pill(x+j,EYE-n*2.4,10.6,20.5-n*11.5);lid(x+j,EYE-n*2.4,k,.1+n*.36,-3.4*n)})
+      g.beginPath();g.ellipse(30+j,21.4-n*.6,1.5+n*2.2,1.2+n*2.9,0,0,TAU);stroke(1.5)
+    },
+    achoo(t,a){
+      const j=Math.sin(t*50)*1.1*Math.exp(-a*5),k=ease(a*14),shut=ease((a-.2)*5)
+      both((x,q)=>{path([x-q*-5+j,8.4],[x-q*4.8+j,13.6],[x-q*-5+j,18.8]);stroke(3)})
+      g.beginPath();g.ellipse(30+j,22.6,(2+5.4*k)*(1-.55*shut),(1+4.6*k)*(1-.8*shut),0,0,TAU);fill()
+      // Out it comes.
+      for(let i=0;i<9;i++){
+        const w=Math.PI*(.04+.92*i/8),q=Math.min(1,a*4.2+(i%3)*.07),r=6+q*17
+        g.globalAlpha=(1-q)*.95;pill(30+Math.cos(w)*r*1.25,21+Math.sin(w)*r*.5-q*2,2.1,2.1,i%2?BLUE:WARM)
+      }
+      g.globalAlpha=1
+    },
+    // Afterwards. A drop runs down, and is sniffed up again.
+    sniffle(t,a){
+      const c=a%1.8,run=ease(c/1.05),up=ease((c-1.2)/.13),gone=ease((c-1.36)/.1)
+      both((x,k)=>{pill(x,15.4,10.4,13-3*up*(1-gone));lid(x,15.4,k,.2+.12*up*(1-gone),-2.9)})
+      both((x,k)=>{for(let i=0;i<3;i++){path([x+k*3+i*2.3-3.2,26],[x+k*3+i*2.3-1.8,23]);stroke(1.1,BLUSH)}})
+      g.beginPath();for(let i=0;i<=12;i++)g.lineTo(26.4+i*.6,25+Math.sin(i*1.05)*.8);stroke(1.3)
+      if(gone<1&&c>.08)pill(30,15.5+run*5.4*(1-up),1.5+run*.9,(1.8+run*2.6)*(1-up*.7),BLUE)
+    },
     // Would you like to play?
     pad(t,a,s){
       // An arcade machine with nobody at it: the controller, then the question, blinking.
