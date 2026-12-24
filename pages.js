@@ -10,7 +10,9 @@
     {opacity:0,translate:'0 .62em',clipPath:'inset(-10% -8% 100% -8%)'},
     {opacity:1,translate:'none',clipPath:'inset(-22% -8% -32% -8%)'}
   ],{duration:900,delay,easing:ease,fill:'backwards'})
-  const follow=(el,delay)=>el.animate([{opacity:0,translate:'0 20px'},{opacity:1,translate:'none'}],{duration:780,delay,easing:ease,fill:'backwards'})
+  // It ends at whatever the page says. On a phone that is nothing at all for three of the
+  // four stories, since they share one place.
+  const follow=(el,delay)=>el.animate([{opacity:0,translate:'0 20px'},{translate:'none'}],{duration:780,delay,easing:ease,fill:'backwards'})
   const parts=[
     [all('.wins h2,.letter h2'),rise,()=>0],
     [all('.tales li'),follow,k=>300+k*110],

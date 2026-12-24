@@ -2,19 +2,21 @@
 // It works in window pixels, as a distance from wherever the robot belongs just then.
 import {play,say} from './sound.js'
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
+// How long it goes on rubbing itself against a hand that has stopped, in ms.
+const AGAIN=3200
 
 export function createHands({host,bot,reduced}){
   const lake=document.querySelector('.lake')
   let down=null,held=false,carried=false
   let x=0,y=0,vx=0,vy=0,goal={x:0,y:0},mode='',flight=null,hops=0
   let roll=0,rolling=0,squash=0,before=performance.now()
-  let warmth=0,pat=0,side=0,patting=false,since=0,thanked=-1e4,strokeAt=0,beat=0
+  let warmth=0,pat=0,side=0,above=0,more=0,rub=0,resting=false,patting=false,since=0,thanked=-1e4,strokeAt=0,beat=0
   let shakes=0,heading=0,far=0
   // through: on its way into the television, in it, or on its way out.
   let through='',gone=0,trip=null,over=null,staying=0
   let home={w:1,H:1,kind:'air',water:0,x:0,active:-1}
   const hands={
-    enabled:true,x:0,y:0,roll:0,pitch:0,squash:0,pat:0,side:0,
+    enabled:true,x:0,y:0,roll:0,pitch:0,squash:0,pat:0,side:0,above:0,more:0,rub:0,
     get held(){return held},
     get away(){return !!through},
     scale:1,
@@ -128,25 +130,31 @@ export function createHands({host,bot,reduced}){
   // ---- stroking it ----
   function stroke(e){
     const now=performance.now(),gap=now-strokeAt
-    strokeAt=now
+    strokeAt=now;resting=true
     if(gap>220)return
     warmth=Math.min(1.25,warmth+Math.abs(e.movementX)/home.w*1.15+Math.abs(e.movementY)/home.w*.35)
     side=clamp((e.clientX-home.x-x)/(home.w*.36),-1,1)
+    above=clamp((e.clientY-home.y-y)/(home.w*.3),-1,1)
   }
+  host.addEventListener('pointerleave',()=>{resting=false})
   function enjoy(now,dt){
     warmth=Math.max(0,warmth-dt*(now-strokeAt>160?1.9:.75))
     if(!hands.enabled||held)warmth=0
     if(!patting&&warmth>.5){
       patting=true;since=now
       bot.show({face:'bliss',ms:60000})
-    }else if(patting&&warmth<.12){
+    }else if(patting&&warmth<.12&&(!resting||!hands.enabled||held||now-strokeAt>AGAIN)){
       patting=false
       bot.show({face:'calm',ms:1})
     }
     pat+=((patting?1:0)-pat)*(1-Math.exp(-dt*(patting?7:4)))
     if(pat<.002&&!patting)pat=0
+    // The hand has stopped but it is still there: go on, then.
+    const alone=patting&&now-strokeAt>260
+    more+=(Number(alone)-more)*(1-Math.exp(-dt*5))
+    if(pat)rub+=dt*(alone?6.6:5)
     if(!patting)return
-    if(now>beat&&now-strokeAt<120){beat=now+128;play('purr',Math.floor(Math.random()*3))}
+    if(now>beat&&(now-strokeAt<120||alone)){beat=now+(alone?190:128);play('purr',Math.floor(Math.random()*3))}
     if(now-since>1100&&now-thanked>5200){thanked=now;bot.mood.nudge(.5);bot.hearts(true);say('love')}
   }
   // ---- once a frame ----
@@ -205,7 +213,7 @@ export function createHands({host,bot,reduced}){
     hands.hidden=through==='there'
     hands.x=x*free;hands.y=y*free;hands.roll=roll*free
     hands.pitch=held||mode?clamp(vy/home.w*.03,-.22,.22)*free:0
-    hands.squash=squash;hands.pat=pat;hands.side+=(side-hands.side)*(1-Math.exp(-dt*9))
+    hands.squash=squash;hands.pat=pat;hands.rub=rub;hands.more=more;hands.above+=(above-hands.above)*(1-Math.exp(-dt*9));hands.side+=(side-hands.side)*(1-Math.exp(-dt*9))
     return hands
   }
   return hands

@@ -342,8 +342,9 @@ main,footer{position:relative}
  .lead{bottom:auto;top:60svh}
  .lead h2{font-size:min(9.6vw,5.4svh)}
  .tales{display:grid;position:absolute;left:var(--pad);right:var(--pad);top:71svh;font-size:clamp(15px,2.3vw,22px)}
- .tales li{position:static;grid-area:1/1;width:auto;margin:0;opacity:0;transition:opacity .3s;pointer-events:none}
- .tales .told{opacity:1}
+ .tales li{position:static;grid-area:1/1;width:auto;margin:0;opacity:0;transition:opacity .1s;pointer-events:none}
+ /* The old one is gone before the new one comes. */
+ .tales .told{opacity:1;transition:opacity .3s .1s}
  .tales h3{font-size:min(6.6vw,3.9svh)}
  .tales h3 em{display:inline}
  .tales p{max-width:36ch;margin-inline:auto}

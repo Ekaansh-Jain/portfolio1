@@ -16,7 +16,7 @@ const TWICE=290,ANSWER=.62
 export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
   const flakes=createFlakes(scene),wins=document.querySelector('.wins'),HALF=Math.tan(Math.PI*16/180)
   const v=new T.Vector3(),a={x:0,y:0},b={x:0,y:0},c={x:0,y:0}
-  const s={pitch:0,roll:0,y:0,z:0,ring:0,kick:0,bare:0,look:null,shed:false,left:0,flakes,ping,sneeze,update,get lively(){return now()<until},get airborne(){return airborne&&flakes.alive},get chilly(){return now()-caught<15000}}
+  const s={pitch:0,roll:0,y:0,z:0,ring:0,kick:0,bare:0,look:null,shed:false,left:0,flakes,ping,sneeze,plop,update,get lively(){return now()<until},get airborne(){return airborne&&flakes.alive},get chilly(){return now()-caught<15000}}
   const now=()=>performance.now()
   let at={x:0,y:0,w:1,active:-1,near:0,frost:0},until=0,airborne=false
   const stir=ms=>{until=Math.max(until,now()+ms)}
@@ -107,6 +107,25 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
     stir(over*1000+900)
   }
 
+  // ---- a load of snow ----
+  // It comes down on its head: it looks up, ducks under it, and the ball swings.
+  let landing=0
+  function plop(t,much){
+    if(reduced.matches||hands.held)return
+    landing=t+.38
+    flakes.drop(t,much,body.position.x);stir(1700)
+  }
+  function heavy(t){
+    if(!landing)return
+    const q=t-landing
+    if(q>-.3&&q<.12)s.look={x:0,y:-1.15}
+    if(q<0)return
+    if(!hit){hit=true;s.kick+=(Math.random()<.5?-1:1)*3.4;flakes.dust(t,body.position.x,body.position.y)}
+    s.y-=.13*Math.exp(-q*5)*Math.sin(q*13);s.pitch+=.15*Math.exp(-q*5.5)*Math.sin(Math.min(q*15,Math.PI))
+    if(q>1){landing=0;hit=false}
+  }
+  let hit=false
+
   // ---- a cold ----
   let due=0,began=0,breath=0,blown=false,much=0,caught=-1e6
   function sneeze(after=0){due=now()/1000+after}
@@ -167,7 +186,7 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
       }
       if(q>answers[answers.length-1]+.4){answers=[];said.clear()}
     }
-    cold(t)
+    heavy(t);cold(t)
   }
   const said=new Set
   return s

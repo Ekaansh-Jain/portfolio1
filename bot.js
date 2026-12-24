@@ -122,7 +122,7 @@ function init(){
   let wasX=0,wasY=0,wasW=0,moved=0
   let heading=-.27,pitch=0,bufW=0,bufH=0,fullSide=0,side=1,before=performance.now()
   let tide=0,lit=0,lamp=1,dusk=1,absent=false,chill=0,chilled=0
-  let whipX=0,whipZ=0,speedX=0,speedZ=0,lastYaw=0,lastRoll=0,frost=0,thaw=0
+  let whipX=0,whipZ=0,speedX=0,speedZ=0,lastYaw=0,lastRoll=0,frost=0,thaw=0,deep=0,snowing=0
   // The next drop to fall from one of its ears.
   const EAR=new T.Vector3(),river=document.querySelector('.lake')
   // Where the snow runs off when it thaws, how long that takes, and how far below the
@@ -134,7 +134,7 @@ function init(){
     const still=reduced.matches,now=performance.now(),t=still?0:now*.001
     const dt=Math.min(.05,Math.max(.001,(now-before)/1000))
     before=now
-    const {width,flight,active,look,dip,kick,cx,cy,stand,winter,focus,water,pitch:nose,roll:list,squash,within,mirror,near,close,read,lifted,pat,shake,shaken,side:leaning,hidden}=travel(still,t)
+    const {width,flight,active,look,dip,kick,cx,cy,stand,winter,snow,focus,water,pitch:nose,roll:list,squash,within,mirror,near,close,read,lifted,pat,above,rub,more,shake,shaken,side:leaning,hidden}=travel(still,t)
     // It is in the television.
     if(hidden!==absent){absent=hidden;canvas.style.visibility=hidden?'hidden':''}
     if(hidden){place.x=cx;moved=now;wake(200);return}
@@ -215,10 +215,14 @@ function init(){
       body.rotation.z*=calm
       body.position.y*=calm;body.position.x*=calm
     }
-    // Being stroked, it leans into the hand and sinks a little.
+    // Being stroked, it pushes its head into the hand and rubs along it. When the hand
+    // stops, it does all of the rubbing by itself.
     if(pat){
-      body.rotation.z-=leaning*.17*pat;body.rotation.x+=.1*pat
-      body.position.y-=(.05+.018*Math.sin(t*10.4))*pat
+      const lean=leaning*pat,own=pat*(.3+.7*more),rubs=Math.sin(rub)*own
+      body.rotation.z-=lean*.19+rubs*.115;body.rotation.y+=lean*.24+Math.sin(rub-.7)*own*.2
+      body.rotation.x+=(.07+above*.1)*pat
+      body.position.x+=lean*.13+rubs*.1
+      body.position.y+=(-.035-above*.06)*pat+Math.cos(rub*2)*.028*own
     }
     body.rotation.x+=tricks.pitch;body.rotation.z+=tricks.roll;body.position.y+=tricks.y;body.position.z=tricks.z
     // Shaking itself dry, from the shoulders it does not have. The drops leave on the swing.
@@ -241,7 +245,7 @@ function init(){
     if(tremble>.02){body.rotation.y+=Math.sin(t*57)*.017*tremble;body.rotation.z+=Math.sin(t*49)*.007*tremble;body.position.x+=Math.sin(t*63)*.013*tremble;wake(90)}
     // It draws its head in a little.
     body.rotation.x+=.05*chill;body.position.y-=.03*chill
-    const press=((is('hop')?Math.max(0,.09-hop)*.75*fade:0)+squash*.13)*(1-close)+pat*(.03+.012*Math.sin(t*10.4))+game.bump*.012
+    const press=((is('hop')?Math.max(0,.09-hop)*.75*fade:0)+squash*.13)*(1-close)+pat*(.03+.014*Math.sin(rub*2))+game.bump*.012
     body.scale.set(1+press*.6,1-press,1+press*.6)
 
     // The antenna lags behind every movement of the head.
@@ -260,8 +264,20 @@ function init(){
     const spinning=Math.max(Math.abs(target-turn),lifted>.5?1.3:0)
     if(still)frost=Number(winter>.5)
     else if(winter<.5||spinning>1.2)frost=Math.max(0,frost-dt*(spinning>1.2?5:water!==null||game.open?2.5:near?1.1:1/THAW))
-    // Slowly: first snow, then ice on the glass, and only then does it feel the cold.
-    else frost=Math.min(1,frost+dt/20)
+    // Every scroll brings a load of it: first snow, then ice on the glass, and by the last
+    // page it is freezing. Standing around adds a little more. Stroking warms it up.
+    else if(pat>.4)frost=Math.max(0,frost-dt*.17*pat)
+    else if(snowing&&frost<snow)frost=t<snowing?frost:Math.min(snow,frost+dt*(.08+(snow-frost)*1.7))
+    else frost=Math.min(1,frost+dt/(frost<snow?20:45))
+    if(snow!==deep){
+      if(snow>deep){
+        const load=snow-deep>.2&&deep>0&&!still
+        snowing=load?t+.36:snowing||t
+        if(load&&!document.hidden)tricks.plop(t,snow)
+      }
+      deep=snow
+    }
+    if(spinning>1.2||pat>.4||snow&&frost>=snow)snowing=0
     if(tricks.shed&&frost>tricks.left)frost=Math.max(tricks.left,frost-dt*7)
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
     body.updateMatrixWorld()

@@ -26,7 +26,7 @@ export function createFlakes(scene){
         gl_Position=projectionMatrix*here;
         gl_PointSize=max(1.5,size*projectionMatrix[1][1]*high/-here.z);
         lump=smoothstep(.022,.05,size);
-        a=smoothstep(${LIFE.toFixed(2)},${(LIFE*.5).toFixed(2)},t)*mix(.72,1.,lump);
+        a=smoothstep(${LIFE.toFixed(2)},${(LIFE*.5).toFixed(2)},t)*mix(.72,1.,lump)*smoothstep(0.,.05,t);
       }`,
     fragmentShader:`
       varying float a,lump,lot;
@@ -60,6 +60,16 @@ export function createFlakes(scene){
         add(now+Math.random()*.05,x+u,y+any(1.02,1.26)-.14*Math.abs(u),d,u*any(.5,2.1)+any(-.9,.9),any(.6,4.3),any(.6,5.6),size)
       }
     },
+    // A load of it coming down on its head, where it is lost in what is lying there already,
+    // and the powder that flies up as it lands.
+    drop(now,much,x=0){
+      for(let n=Math.round(130+90*much);n--;){
+        const u=any(-1,1)*any(.15,1),lump=n%6===0
+        // The powder is held up by the air, so it sets off sooner and trails behind.
+        add(now+Math.random()*(lump?.12:.2),x+u*1.1,any(1.85,2.25),any(-.5,.45),any(-.2,.2),lump?any(-2.3,-1.5):any(-4.2,-2.6),0,lump?any(.036,.066):any(.011,.03))
+      }
+    },
+    dust(now,x,y){for(let n=70;n--;){const u=any(-1.2,1.2);add(now+Math.random()*.05,x+u,y+1.2-.14*Math.abs(u),any(-.3,.6),u*any(.4,1.4),any(.3,1.7),any(0,1.2),any(.012,.04))}},
     // The little there is on the ball.
     puff(now,x,y,way){for(let n=46;n--;)add(now,x+any(-.15,.15),y+any(-.02,.2),any(-.12,.16),way*any(.2,2.3)+any(-.7,.7),any(.1,2.2),any(-.4,1.3),girth()*.72)},
     update(now,high){

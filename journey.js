@@ -35,6 +35,8 @@ function centre(el){
   return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width}
 }
 const soft=x=>{x=clamp(x);return x*x*(3-2*x)}
+// How much snow lies on it by the time each part of the experience is on the page.
+const DEEP=[.32,.66,1]
 // How much of the robot sits above the water when it floats.
 const AFLOAT=.215,SWIM=3.1
 // How wide it has to be for its glass to fill the window, with the rim just showing.
@@ -43,8 +45,9 @@ export const closeUp=(W,H)=>Math.max(W*1.045/.542,H*1.08/.38)
 const LEAP=.44,DRY=LEAP*.82,ZOOM=1
 export function journey(host,bot,hands,game){
   // What it thinks of that depends on how long it has been standing in the snow.
-  const warm=['proud','proud','cool'],frozen=()=>bot.mood.cold>.7
-  const chapter=i=>[...chapters[i],...(frozen()?i===1?[{face:'brr',ms:1500},{face:'cold',ms:1500}]:[{face:'cold',ms:2600}]:[{face:warm[i],ms:1700}])]
+  const frozen=()=>bot.mood.cold>.7
+  // By the last one there is so much snow on it that it feels it in any case.
+  const chapter=i=>[...chapters[i],...(i===2?[{face:'brr',ms:1700},{face:'cold',ms:2600}]:i===1||frozen()||narrow.matches?[{face:'cold',ms:i?1700:2600}]:[{face:'proud',ms:1700}])]
   // clock: how long since it was asked to play, or since it was told to stop.
   let g=0,clock=0,wasT=0,wet=true,out=0,mid=0,far=0,leaving=null,shook=false,wanted=false
   let peek=-9,inside=false,entered=-99,left=-99,plunged=true,surfaced=true,was=null
@@ -61,7 +64,8 @@ export function journey(host,bot,hands,game){
   })
   past.addEventListener('chapter',e=>{
     if(quiet()||active!==5||greet!==null)return
-    play('snow');setTimeout(say,frozen()?chapters[e.detail][0].ms:150,frozen()?'cold':['proud','curious','cool'][e.detail])
+    // The snow comes down on its head a moment after the page has turned.
+    setTimeout(play,360,'snow');setTimeout(say,frozen()||e.detail===2?chapters[e.detail][0].ms:150,frozen()||e.detail===2?'cold':['proud','curious'][e.detail])
     bot.show(...chapter(e.detail))
   })
   wins.addEventListener('award',e=>{
@@ -267,6 +271,8 @@ export function journey(host,bot,hands,game){
     const winter=still?Number(active===5):p.enter*(1-p.award)*(1-p.mail)
     const stand=still?Number(active===5):winter
     const dip=watching?pose.dip*(1-flight):0
+    // On a phone it scrolls away with its painting, so there it goes by how far that has come.
+    const snow=active!==5?0:mobile?DEEP[0]+(1-DEEP[0])*clamp(-past.getBoundingClientRect().top/(H*.36)):DEEP[+past.dataset.step||0]
     lean=mix(lean,still?0:hover,.16)
     if(!inside&&!near){
       width*=1+lean*.045*(1-stand)
@@ -310,7 +316,7 @@ export function journey(host,bot,hands,game){
     const grip=glass?'none':'';if(host.style.touchAction!==grip)host.style.touchAction=grip
     host.style.pointerEvents=hands.away||flight>.7||near>.08||g>0||inside&&!act?.floating?'none':'auto'
     host.style.transform='translate3d('+(x-width/2)+'px,'+(cy-width/2)+'px,0) scale('+width/start.w+')'
-    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll+tilt,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
+    return {hidden:!!hand.hidden,shake,shaken:clock-DRY,lifted,pat:hand.pat,side:hand.side,above:hand.above,rub:hand.rub,more:hand.more,width,flight,active,look,dip,kick:bounce*.34-lean*.1*(1-stand),cx:x,cy,stand:inside?.62:stand,winter,snow,focus,water:act?.water??null,pitch:(act?.pitch||0)+hand.pitch,roll:(act?.roll||0)+hand.roll+tilt,squash:(act?.squash||0)+hand.squash,within:act?.floating||0,mirror:(act?.floating||0)*(1-clamp(-above/(width*.5))),
       // How near it is, how far it has turned to face you, and whether its screen is there to be read.
       near:inside&&!g?0:near,close:inside?soft((far-.25)/.75):soft(near/.72),read:!!p.reading}
   }

@@ -7,7 +7,7 @@
   const still=matchMedia('(prefers-reduced-motion: reduce)'),dialog=document.querySelector('dialog')
   const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true})
   if(gl){
-    const COUNT=innerWidth<800?2400:7000,BURST=170
+    const COUNT=innerWidth<800?2400:7000,BURST=170,DENSER=.28
     const noise=`
       vec2 wind(vec3 p,float t){return vec2(
         sin(p.y*3.1+t*.42+p.z*4.)*.5+sin(p.y*7.3-t*.61+p.x*3.)*.3+sin(t*.17+p.z*9.)*.55,
@@ -61,7 +61,7 @@
     }
     const flakes=build(fall),puff=build(burst)
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
-    gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:COUNT*4},Math.random),gl.STATIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER,Float32Array.from({length:Math.ceil(COUNT*(1+DENSER*2))*4},Math.random),gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0,4,gl.FLOAT,false,0,0)
     gl.enable(gl.BLEND)
@@ -69,7 +69,7 @@
     let W=1,H=1,ratio=1,raf=0,visible=false,last=0
     let x=-9999,y=0,vx=0,vy=0,px=0,py=0,shaken=null,broken=false
     // How far the wind has carried everything so far, and how hard it blows.
-    let blown=0,gust=0,push=0,chapter=0
+    let blown=0,gust=0,push=0,chapter=0,thick=1
     function fit(){
       ratio=Math.min(devicePixelRatio,2)
       W=canvas.clientWidth;H=canvas.clientHeight
@@ -88,11 +88,13 @@
       vx*=drag;vy*=drag
       gust+=(push-gust)*(1-Math.exp(-dt*5));push*=Math.exp(-dt*1.7)
       blown=(blown+gust*dt*.62)%1300
+      // It snows harder with every chapter.
+      thick+=(1+DENSER*chapter-thick)*(1-Math.exp(-dt*1.6))
       x+=(px-x)*(1-Math.exp(-dt*12));y+=(py-y)*(1-Math.exp(-dt*12))
       gl.viewport(0,0,canvas.width,canvas.height)
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
       use(flakes,still.matches?40:now/1000%4000,[x,y,vx,vy])
-      gl.drawArrays(gl.POINTS,0,COUNT)
+      gl.drawArrays(gl.POINTS,0,Math.round(COUNT*thick))
       if(shaken){
         const age=(now-shaken.at)/1000
         if(age>2)shaken=null
