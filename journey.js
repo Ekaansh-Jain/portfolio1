@@ -127,7 +127,10 @@ export function journey(host,bot,hands,game){
   function called(){
     const wins=active===6
     if(!bot.act('hi',{face:'wow',ms:480},{face:'say',text:'PICO!',color:'#ff7430',ms:1500},{face:wins?'proud':'stars',ms:1700}))return
-    say('called');setTimeout(()=>{if(bot.turns.has('hi')){bot.spin();bot.gesture('hop')}},480)
+    say('called')
+    // His name first, where it can be read. Then he is beside himself.
+    setTimeout(()=>{if(bot.turns.has('hi'))bot.gesture('hop')},480)
+    setTimeout(()=>{if(bot.turns.has('hi'))bot.spin()},2000)
   }
   host.onclick=()=>{
     if(active===7)keyboard.dispatchEvent(new Event('advance'))
