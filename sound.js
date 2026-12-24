@@ -89,6 +89,8 @@ export function instrument(ctx,out){
     curious:()=>{chirp(0,520,545,.08);chirp(.12,610,960,.17)},
     think:()=>[0,1,2].forEach(i=>chirp(i*.13,560+i*40,560+i*40,.045,{g:.055})),
     ouch:()=>chirp(0,1500,640,.13,{g:.1}),
+    giggle:()=>[0,1,2,3].forEach(i=>chirp(i*.098,1010+(i%2)*170,1330+(i%2)*150,.055,{g:.07})),
+    yawn:()=>{chirp(0,330,560,.5,{g:.05,wob:10,rate:3,bend:.9,rise:.12});chirp(.55,560,250,.75,{g:.055,wob:18,rate:4,rise:.05})},
     tears:()=>{for(let i=0;i<5;i++)chirp(i*.092,1130-i*52,840-i*42,.058,{g:.085})}
   }
   const sounds={
@@ -114,6 +116,11 @@ export function instrument(ctx,out){
     close:()=>{noise(0,.3,{from:2200,to:380,g:.038,q:.7,rise:.05});tone(.06,C[8],.24,.045);tone(.15,C[5],.34,.045)},
     page:i=>tone(0,C[4+i*2],.3,.045),
     snow:()=>{for(let i=0;i<5;i++)noise(i*.034+Math.random()*.012,.045,{from:2100+Math.random()*1500,to:900,g:.045,q:.9})},
+    // Shaken off its head: one soft rush for each swing.
+    shed:()=>{for(let i=0;i<8;i++)noise(i*.115,.085,{from:2500-i*90,to:950,g:.05*(1-i*.085),q:.7,rise:.02})},
+    // A flake that lands. The dial going past a channel.
+    flake:()=>{tone(0,C[12]*2,.5,.013);tone(.07,C[14]*2,.7,.011)},
+    notch:()=>{noise(0,.014,{from:3400,g:.05,q:2.2});tone(0,190,.03,.055,'triangle')},
     medal:i=>bell(0,[880,988,1174,784][i]||880,.062,1.3),
     lights:()=>{for(let i=0;i<15;i++)tone(i*.062,C[[0,2,4,5,7,9,10,12][i%8]]*(i>7?4:2),.18,.022+.01*Math.random())},
     key:i=>{tone(0,C[i%10+2],.34,.06);tone(0,C[i%10+2]*2,.12,.02,'triangle')},

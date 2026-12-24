@@ -233,6 +233,36 @@ export function createFace(wet){
       g.beginPath();for(let i=0;i<=12;i++)g.lineTo(26.4+i*.6,25+Math.sin(i*1.05)*.8);stroke(1.3)
       if(gone<1&&c>.08)pill(30,15.5+run*5.4*(1-up),1.5+run*.9,(1.8+run*2.6)*(1-up*.7),BLUE)
     },
+    // Under the chin!
+    giggle(t,a){
+      const j=Math.sin(t*31)*.4
+      both((x,k)=>{path([x+k*5,8.2+j],[x-k*4.6,13+j],[x+k*5,17.8+j]);stroke(3)})
+      laugh(30+j,18.6,5.2,4.2+pulse(t,16)*1.5)
+      both((x,k)=>{for(let i=0;i<3;i++){path([x+k*5+i*2.3-3.2,24.2],[x+k*5+i*2.3-1.8,21.2]);stroke(1.1,BLUSH)}})
+    },
+    // Round eyes that go after whatever it is looking at.
+    follow(t,a,s){
+      both(x=>{g.beginPath();g.arc(x+s.x*1.6,13.8+s.y*1,8.2,0,TAU);stroke(2.3)
+        g.beginPath();g.arc(x+s.x*5.2,13.8+s.y*3.6,2.7,0,TAU);fill()})
+      smile(30+s.x*2,18.8+s.y,3.2,.17,1.35)
+    },
+    // Something is sitting on the end of its antenna.
+    cross(t,a){
+      const k=ease(a*6)
+      both((x,q)=>{g.beginPath();g.arc(x,13.6,8.2,0,TAU);stroke(2.3)
+        g.beginPath();g.arc(x-q*3.7*k,13.6-2.7*k,2.7,0,TAU);fill()})
+      g.beginPath();g.ellipse(30,23.6,1.7,1.7+pulse(t,5)*.3,0,0,TAU);stroke(1.4)
+    },
+    yawn(t,a,s){
+      const k=ease(a/.75)*(1-ease((a-1.65)/.55))
+      both(x=>{
+        if(k<.62)pill(x,EYE,10.6,20.5*(1-k*1.35))
+        else{g.beginPath();g.moveTo(x-6.2,12.2);g.quadraticCurveTo(x,8.6,x+6.2,12.2);stroke(2.8)}
+      })
+      if(k>.1){g.beginPath();g.ellipse(30,20.6,1.6+2.9*k,1.1+5*k,0,0,TAU);fill();g.save();g.clip();g.beginPath();g.ellipse(30,20.6+5*k,2.7*k,2.6*k,0,0,TAU);fill(RED);g.restore()}
+      else smile(30,17.4,4.4,.15)
+      if(a>1.15){g.globalAlpha=1-ease((a-2)/.4);pill(52.6,14+ease((a-1.15)/1)*7,2.1,3.4,BLUE);g.globalAlpha=1}
+    },
     // Would you like to play?
     pad(t,a,s){
       // An arcade machine with nobody at it: the controller, then the question, blinking.

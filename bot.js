@@ -14,6 +14,8 @@ import {createNight} from './night.js'
 import {createFrost} from './frost.js'
 import {createPeek} from './peek.js'
 import {createTricks} from './tricks.js'
+import {createHabits} from './habits.js'
+import {createTurns} from './turns.js'
 const host=document.querySelector('.bot')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const TAU=Math.PI*2
@@ -57,7 +59,7 @@ function init(){
   // Every feeling is a face and a movement.
   const manners={
     joy:'hop',stars:'hop',love:'sway',tears:'nod',wink:'tilt',cool:'nod',wow:'back',dizzy:'wobble',cold:'shiver',brr:'shiver',
-    sleepy:'droop',sad:'droop',grumpy:'shake',shy:'tilt',curious:'tilt',think:'tilt',ouch:'shake',proud:'back',whistle:'sway'
+    sleepy:'droop',sad:'droop',grumpy:'shake',shy:'tilt',curious:'tilt',think:'tilt',ouch:'shake',proud:'back',whistle:'sway',yawn:'yawn'
   }
   const wake=ms=>{burst=Math.max(burst,performance.now()+ms)}
   function gesture(kind){
@@ -70,28 +72,40 @@ function init(){
     gesture(manners[steps[0].face])
     if(reduced.matches){draw();steps.reduce((sum,step)=>{setTimeout(draw,sum+step.ms+20);return sum+step.ms},0)}
   }
+  // Everything goes through here, and only what has its turn is shown. See turns.js.
+  const turns=createTurns()
+  function act(who,...steps){
+    if(!turns.take(who,steps.reduce((sum,step)=>sum+(step.ms??Infinity),0)))return false
+    show(...steps)
+    return true
+  }
   const bot={
-    show,gesture,
+    act,gesture,turns,
+    show:(...steps)=>act('page',...steps),
+    // Back to its usual face, without a word.
+    quiet:()=>face.play({face:'calm',ms:1}),
     get busy(){return face.busy},
-    feel:(name,ms=2100)=>show({face:name,ms}),
+    feel:(name,ms=2100,who='page')=>act(who,{face:name,ms}),
     pick:name=>{wall.pick(name);wake(500);if(reduced.matches)requestAnimationFrame(draw)},
     spin(){if(!reduced.matches){target+=TAU;wake(1600)}},
     // What a press does depends on how it has been treated so far.
     next(){
       const pick=mood.poked()
       if(pick==='love'){say('love');return hearts()}
-      bot.feel(pick,pick==='cool'?2900:pick==='grumpy'?1700:2300)
+      bot.feel(pick,pick==='cool'?2900:pick==='grumpy'?1700:2300,'press')
       say(pick)
       if(pick==='joy'||pick==='stars')bot.spin()
     },
     get mood(){return mood},
     // Snow on its head tickles once it is out of the cold.
-    get snowy(){return frost>.18},
+    get snowy(){return frost>.18&&!reduced.matches},
+    shakeOff:()=>tricks.shakeOff(),
+    startle(){tricks.kick+=7;tricks.ring=1},
     sneeze:after=>tricks.sneeze(after),
     hearts
   }
   function hearts(few){
-    if(!few)show({face:'love',ms:2300})
+    if(!few)act('press',{face:'love',ms:2300})
     if(reduced.matches)return
     const rect=host.getBoundingClientRect()
     for(let i=0;i<(few?4:6);i++){
@@ -106,6 +120,7 @@ function init(){
   }
   const mood=temperament({host,bot,face,reduced})
   const hands=createHands({host,bot,reduced}),tricks=createTricks({host,bot,face,body,antenna,hands,reduced,scene})
+  const habits=createHabits({bot,face,hands,tricks,reduced,game})
   const travel=journey(host,bot,hands,game)
   const night=createNight(bot)
   function stop(){game.leave();play('close')}
@@ -144,11 +159,11 @@ function init(){
     game.update(dt,close)
     mood.chilly=tricks.chilly
     if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},winter<.5?0:frost)
-    if(!still)tricks.update(dt,t,{x:cx,y:cy,w:width,active,near,frost})
-    if(tricks.lively)wake(120)
+    if(!still){tricks.update(dt,t,{x:cx,y:cy,w:width,active,near,frost});habits.update(dt,t,{x:cx,y:cy,w:width,active,near,floating:within})}
+    if(tricks.lively||habits.lively)wake(120)
     const wild=drops.wild||tricks.airborne
     const weary=still?0:mood.tired
-    beacon.emissiveIntensity=night.busy?night.beacon:(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))
+    beacon.emissiveIntensity=night.busy?night.beacon:(mood.late?.6:1)*(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))*(mood.late?.6:1)
     // Use a smaller buffer after landing. Hysteresis keeps the buffer stable
     // while scrolling back and forth across the changeover.
     const small=width<(bufW===fullSide?280:360)
@@ -195,15 +210,15 @@ function init(){
     heading+=((active===-1?-.27:look)+ex*.42-heading)*(still?1:k)
     pitch+=(ey*.3-pitch)*(still?1:k)
     turn+=(target-turn)*(1-Math.exp(-dt*3.1))
-    const p=(t-move.at)/1.25,on=!still&&p>=0&&p<1,bell=on?Math.sin(p*Math.PI):0,fade=on?1-p:0
+    const p=(t-move.at)/(move.kind==='yawn'?2.3:1.25),on=!still&&p>=0&&p<1,bell=on?Math.sin(p*Math.PI):0,fade=on?1-p:0
     const is=kind=>on&&move.kind===kind
     const float=(1-stand)*(night.busy?.45:1)
     body.rotation.order='YXZ'
     body.rotation.y=turn+heading+flight*.69+Math.sin(t*.68)*.08*float+(is('shake')?Math.sin(p*20)*.34*fade:0)+(is('shiver')?Math.sin(t*58)*.022*bell:0)
-    body.rotation.x=.105*float+.03+pitch+flight*.18+dip*.25+(is('nod')?Math.sin(p*17)*.2*fade:0)+(is('back')?-.24*bell:0)+(is('droop')?.26*bell:0)+weary*(.15+Math.sin(t*1.7)*.025)+nose
+    body.rotation.x=.105*float+.03+pitch+flight*.18+dip*.25+(is('nod')?Math.sin(p*17)*.2*fade:0)+(is('back')?-.24*bell:0)+(is('yawn')?-.2*bell:0)+(is('start')?-.3*Math.exp(-p*6)*Math.sin(Math.min(Math.PI,p*14)):0)+(is('droop')?.26*bell:0)+weary*(.15+Math.sin(t*1.7)*.025)+nose
     body.rotation.z=(.125+Math.sin(t*1.2)*.056)*float+Math.sin(t*1.05)*.018*stand-flight*.44+kick+(is('tilt')?-.27*bell:0)+(is('sway')?Math.sin(p*12.5)*.17*bell:0)+(is('wobble')?Math.sin(p*17)*.2*fade:0)+list
     const hop=is('hop')?Math.abs(Math.sin(p*Math.PI*2))*.42*fade:0
-    body.position.y=-.21+Math.sin(t*1.9)*.094*(1-dip)*float+hop-(is('droop')?.09*bell:0)-weary*.05
+    body.position.y=-.21+Math.sin(t*1.9)*.094*(1-dip)*float+hop+(is('yawn')?.05*bell:0)+(is('start')?.62*Math.exp(-p*4.5)*Math.sin(Math.min(Math.PI,p*11)):0)-(is('droop')?.09*bell:0)-weary*.05
     body.position.x=is('shiver')?Math.sin(t*61)*.02*bell:0
     // The studio lights would get in the way of the names, so they dim as it comes near.
     glass.envMapIntensity=.82-.36*close;glass.clearcoat=1-.4*close
@@ -224,7 +239,14 @@ function init(){
       body.position.x+=lean*.13+rubs*.1
       body.position.y+=(-.035-above*.06)*pat+Math.cos(rub*2)*.028*own
     }
-    body.rotation.x+=tricks.pitch;body.rotation.z+=tricks.roll;body.position.y+=tricks.y;body.position.z=tricks.z
+    // Under the chin is where it is ticklish. It squirms, and cannot keep still.
+    if(hands.tickle){
+      const k=hands.tickle
+      body.rotation.z+=Math.sin(t*15.5)*.1*k;body.rotation.y+=Math.sin(t*10.3+1)*.15*k;body.rotation.x-=.09*k
+      body.position.x+=Math.sin(t*15.5+.9)*.05*k;body.position.y+=Math.abs(Math.sin(t*7.7))*.12*k
+    }
+    body.rotation.x+=tricks.pitch;body.rotation.y+=tricks.yaw;body.rotation.z+=tricks.roll
+    body.position.x+=tricks.x;body.position.y+=tricks.y;body.position.z=tricks.z
     // Shaking itself dry, from the shoulders it does not have. The drops leave on the swing.
     if(shake){
       const beat=shaken*TAU*SHAKE.beat,swing=Math.sin(beat),whip=Math.cos(beat)
@@ -278,7 +300,7 @@ function init(){
       deep=snow
     }
     if(spinning>1.2||pat>.4||snow&&frost>=snow)snowing=0
-    if(tricks.shed&&frost>tricks.left)frost=Math.max(tricks.left,frost-dt*7)
+    if(tricks.shed&&frost>tricks.left){frost=Math.max(tricks.left,frost-dt*tricks.pace);snowing=0}
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
     body.updateMatrixWorld()
     wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
@@ -323,7 +345,7 @@ function init(){
     else if(!want)power=Math.max(0,power-dt/.42)
     if(power>0&&power<1||Math.abs(lids-shut)>.01)wake(120)
     gaze.open*=(1-Math.min(1,shut*1.04))*night.open
-    face.material.uniforms.power.value=(1-Math.min(1,power*4))*(1-Math.min(1,game.light*1.6))*night.power
+    face.material.uniforms.power.value=(1-Math.min(1,power*4))*(1-Math.min(1,game.light*1.6))*night.power*(mood.late&&!game.open?.8:1)
     cabinet.visible=game.light>0
     names.visible=power>0
     if(names.visible)wall.update(dt,power,px-W/2,H/2-py,hovering&&power>.6,still)

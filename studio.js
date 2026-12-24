@@ -156,6 +156,9 @@ function go(i,cut){
   refresh()
 }
 for(const type of ['wheel','touchmove'])addEventListener(type,()=>{aimed=-1},{passive:true})
+// The dial on the television does the same as the keys. See television.js.
+stage.tune=i=>{if(i!==current||from!==to)go(i)}
+stage.names=names
 addEventListener('scroll',refresh,{passive:true})
 addEventListener('glided',()=>{if(!frame)render(performance.now())})
 addEventListener('resize',refresh)

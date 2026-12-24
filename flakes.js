@@ -27,6 +27,8 @@ export function createFlakes(scene){
         gl_PointSize=max(1.5,size*projectionMatrix[1][1]*high/-here.z);
         lump=smoothstep(.022,.05,size);
         a=smoothstep(${LIFE.toFixed(2)},${(LIFE*.5).toFixed(2)},t)*mix(.72,1.,lump)*smoothstep(0.,.05,t);
+        // Away from the medals there is only so much canvas around it. None of it stops short.
+        vec2 rim=abs(gl_Position.xy/gl_Position.w);a*=smoothstep(1.,.84,max(rim.x,rim.y));
       }`,
     fragmentShader:`
       varying float a,lump,lot;
@@ -70,6 +72,13 @@ export function createFlakes(scene){
       }
     },
     dust(now,x,y){for(let n=70;n--;){const u=any(-1.2,1.2);add(now+Math.random()*.05,x+u,y+1.2-.14*Math.abs(u),any(-.3,.6),u*any(.4,1.4),any(.3,1.7),any(0,1.2),any(.012,.04))}},
+    // Shaken off to one side. way: which one.
+    fling(now,much,x,y,way){
+      for(let n=Math.round(12+38*much);n--;){
+        const u=any(-1.4,1.4)
+        add(now+Math.random()*.05,x+u,y+any(.98,1.2)-.14*Math.abs(u),any(-.5,.6),way*any(.4,3.4)+u*.7,any(.5,2.9),any(-.2,2.6),girth()*.9)
+      }
+    },
     // The little there is on the ball.
     puff(now,x,y,way){for(let n=46;n--;)add(now,x+any(-.15,.15),y+any(-.02,.2),any(-.12,.16),way*any(.2,2.3)+any(-.7,.7),any(.1,2.2),any(-.4,1.3),girth()*.72)},
     update(now,high){

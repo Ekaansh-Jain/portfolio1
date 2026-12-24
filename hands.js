@@ -3,24 +3,27 @@
 import {play,say} from './sound.js'
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 // How long it goes on rubbing itself against a hand that has stopped, in ms.
-const AGAIN=3200
+const AGAIN=2200
+// Stroking is this many changes of direction in so many ms, each after a stretch of this
+// much of its width.
+const TIMES=2,WITHIN=1150,LEG=.09
 
 export function createHands({host,bot,reduced}){
   const lake=document.querySelector('.lake')
   let down=null,held=false,carried=false
   let x=0,y=0,vx=0,vy=0,goal={x:0,y:0},mode='',flight=null,hops=0
   let roll=0,rolling=0,squash=0,before=performance.now()
-  let warmth=0,pat=0,side=0,above=0,more=0,rub=0,resting=false,patting=false,since=0,thanked=-1e4,strokeAt=0,beat=0
+  let pat=0,side=0,above=0,more=0,rub=0,resting=false,patting=false,since=0,thanked=-1e4,strokeAt=0,beat=0
   let shakes=0,heading=0,far=0
   // through: on its way into the television, in it, or on its way out.
   let through='',gone=0,trip=null,over=null,staying=0
   let home={w:1,H:1,kind:'air',water:0,x:0,active:-1}
   const hands={
-    enabled:true,x:0,y:0,roll:0,pitch:0,squash:0,pat:0,side:0,above:0,more:0,rub:0,
+    enabled:true,x:0,y:0,roll:0,pitch:0,squash:0,pat:0,side:0,above:0,more:0,rub:0,tickle:0,
     get held(){return held},
     get away(){return !!through},
     scale:1,
-    get lively(){return held||!!mode||!!through||pat>.01||Math.abs(roll)>.002||squash>.01},
+    get lively(){return held||!!mode||!!through||pat>.01||hands.tickle>.01||Math.abs(roll)>.002||squash>.01},
     release:()=>let_go(),
     // Falling back into the river after a game.
     splash(){hops=1;touchdown(home.H*1.6)},
@@ -45,10 +48,9 @@ export function createHands({host,bot,reduced}){
   host.addEventListener('click',e=>{if(carried&&e.detail){carried=false;e.stopImmediatePropagation()}},true)
   function lift(){
     held=carried=true;mode='';flight=null;shakes=0;heading=0;far=0
-    warmth=0
     host.classList.add('held')
     play('lift')
-    bot.show({face:'wow',ms:800},{face:'curious',ms:60000})
+    bot.act('held',{face:'wow',ms:800},{face:'curious',ms:60000})
     if(home.kind==='water')lake.dispatchEvent(new CustomEvent('ripple',{detail:{x:home.x+x,y:home.water,power:1.4}}))
   }
   function let_go(){
@@ -72,7 +74,7 @@ export function createHands({host,bot,reduced}){
   function fall(){
     through='in';gone=0;trip={x,y,roll,...over};far=0;mode='';squash=0
     play('into')
-    bot.show({face:'wow',ms:60000})
+    bot.act('held',{face:'wow',ms:60000})
   }
   function climb(){
     if(through!=='there'||!stage.tube)return
@@ -80,7 +82,7 @@ export function createHands({host,bot,reduced}){
     through='out';gone=0
     trip=r?{x:r.left+r.width*at.u-home.x,y:r.top+r.height*at.v-home.y}:{x:0,y:0}
     play('outof')
-    bot.show({face:'stars',ms:1500},{face:'joy',ms:1300})
+    bot.act('held',{face:'stars',ms:1500},{face:'joy',ms:1300})
   }
   // A press on the screen brings it back, and does not open the project.
   document.querySelector('.machine').addEventListener('click',e=>{if(through&&e.target.closest('.screen')){e.preventDefault();e.stopPropagation();climb()}},true)
@@ -111,9 +113,9 @@ export function createHands({host,bot,reduced}){
   // How it feels about what just happened.
   function settle(){
     const wins=home.active===6
-    if(shakes>4){bot.feel('dizzy',2300);say('dizzy');bot.mood.nudge(-.15)}
-    else if(far>home.H*.34){bot.show({face:'ouch',ms:650},{face:wins?'proud':'joy',ms:1500});say('ouch')}
-    else{bot.feel(wins?'proud':'joy',1500);say(wins?'proud':'joy');bot.mood.nudge(.15)}
+    if(shakes>4){bot.feel('dizzy',2300,'held');say('dizzy');bot.mood.nudge(-.15)}
+    else if(far>home.H*.34){bot.act('held',{face:'ouch',ms:650},{face:wins?'proud':'joy',ms:1500});say('ouch')}
+    else{bot.feel(wins?'proud':'joy',1500,'held');say(wins?'proud':'joy');bot.mood.nudge(.15)}
   }
   // The dots behind the page feel it land.
   const wave=k=>dispatchEvent(new CustomEvent('wave',{detail:{x:home.x,y:home.y+home.w*.3,power:.5+k*.7,reach:home.w*1.1+home.H*.35*k,color:'#ff5316',life:1.5}}))
@@ -128,32 +130,59 @@ export function createHands({host,bot,reduced}){
     if(!hops)settle()
   }
   // ---- stroking it ----
+  // Passing over it is not stroking, and neither is resting on it. There, back and there
+  // again is, along either axis.
+  let gap=0,ended=-1e4,kind='rub',chin=0,legs=null
+  const axis=()=>({from:null,far:0,way:0,back:[]})
+  function along(a,p,now){
+    const leg=home.w*LEG
+    if(a.from===null){a.from=a.far=p;return}
+    if(!a.way){if(Math.abs(p-a.from)>leg){a.way=Math.sign(p-a.from);a.far=p}return}
+    if((p-a.far)*a.way>0)a.far=p
+    else if((a.far-p)*a.way>leg){a.way=-a.way;a.far=p;a.back.push(now)}
+  }
   function stroke(e){
-    const now=performance.now(),gap=now-strokeAt
-    strokeAt=now;resting=true
-    if(gap>220)return
-    warmth=Math.min(1.25,warmth+Math.abs(e.movementX)/home.w*1.15+Math.abs(e.movementY)/home.w*.35)
+    const now=performance.now()
+    gap=now-strokeAt;strokeAt=now;resting=true
+    if(!legs||gap>320&&!patting)legs=[axis(),axis()]
+    along(legs[0],e.clientX,now);along(legs[1],e.clientY,now)
     side=clamp((e.clientX-home.x-x)/(home.w*.36),-1,1)
     above=clamp((e.clientY-home.y-y)/(home.w*.3),-1,1)
   }
-  host.addEventListener('pointerleave',()=>{resting=false})
+  host.addEventListener('pointerleave',()=>{resting=false;legs=null})
+  // Among the medals it does not laugh, so there it is only ever stroked.
+  const ticklish=()=>above>.6&&home.active!==6
+  function begin(what){
+    kind=what;chin=0
+    if(what==='tickle'){bot.act('tickle',{face:'giggle',ms:60000});beat=0}
+    else bot.act('rub',{face:'bliss',ms:60000})
+    since=performance.now()
+  }
   function enjoy(now,dt){
-    warmth=Math.max(0,warmth-dt*(now-strokeAt>160?1.9:.75))
-    if(!hands.enabled||held)warmth=0
-    if(!patting&&warmth>.5){
-      patting=true;since=now
-      bot.show({face:'bliss',ms:60000})
-    }else if(patting&&warmth<.12&&(!resting||!hands.enabled||held||now-strokeAt>AGAIN)){
-      patting=false
-      bot.show({face:'calm',ms:1})
+    const {turns}=bot,on=resting&&hands.enabled&&!held
+    if(!patting){
+      const times=legs?Math.max(...legs.map(a=>a.back.filter(t=>now-t<WITHIN).length)):0
+      const what=ticklish()?'tickle':'rub'
+      if(on&&times>=TIMES&&now-ended>800&&turns.take(what,500)){patting=true;begin(what)}
+    }else if(!turns.has(kind)||!on||now-strokeAt>(kind==='rub'?AGAIN:420)){
+      patting=false;ended=now;legs=null
+      if(turns.has(kind)){turns.end(kind);bot.quiet()}
+    }else{
+      // From its cheek to its chin and back.
+      chin=(kind==='rub'?ticklish():above<.3)?chin+dt:0
+      if(chin>.28){turns.end(kind);begin(kind==='rub'?'tickle':'rub')}
     }
-    pat+=((patting?1:0)-pat)*(1-Math.exp(-dt*(patting?7:4)))
-    if(pat<.002&&!patting)pat=0
+    const rubbing=patting&&kind==='rub',laughing=patting&&kind==='tickle'
+    pat+=((rubbing?1:0)-pat)*(1-Math.exp(-dt*(rubbing?5:4)))
+    if(pat<.002&&!rubbing)pat=0
+    hands.tickle+=((laughing?1:0)-hands.tickle)*(1-Math.exp(-dt*8))
+    if(hands.tickle<.002&&!laughing)hands.tickle=0
     // The hand has stopped but it is still there: go on, then.
-    const alone=patting&&now-strokeAt>260
+    const alone=rubbing&&now-strokeAt>260
     more+=(Number(alone)-more)*(1-Math.exp(-dt*5))
     if(pat)rub+=dt*(alone?6.6:5)
-    if(!patting)return
+    if(laughing){if(now>beat){beat=now+860;say('giggle');bot.mood.nudge(.1)}return}
+    if(!rubbing)return
     if(now>beat&&(now-strokeAt<120||alone)){beat=now+(alone?190:128);play('purr',Math.floor(Math.random()*3))}
     if(now-since>1100&&now-thanked>5200){thanked=now;bot.mood.nudge(.5);bot.hearts(true);say('love')}
   }
@@ -167,7 +196,7 @@ export function createHands({host,bot,reduced}){
     const r=where.glass
     if(held&&r){
       const u=(where.x+x-r.left)/r.width,v=(where.y+y-r.top)/r.height,near=u>.05&&u<.95&&v>.04&&v<.96
-      if(near){if(!over)bot.show({face:'curious',ms:60000});over={u,v}}else over=null
+      if(near){if(!over)bot.act('held',{face:'curious',ms:60000});over={u,v}}else over=null
       stage.tube?.hover(over)
     }else if(over&&!through){over=null;stage.tube?.hover(null)}
     if(through)pass(dt)
@@ -178,7 +207,7 @@ export function createHands({host,bot,reduced}){
       vx+=((x-wasX)/dt-vx)*.35;vy+=((y-wasY)/dt-vy)*.35
       far=Math.max(far,Math.hypot(x,y))
       const s=Math.abs(vx)>home.w*1.6?Math.sign(vx):0
-      if(s&&s!==heading){heading=s;if(++shakes===5){bot.show({face:'dizzy',ms:60000});play('say','wow')}}
+      if(s&&s!==heading){heading=s;if(++shakes===5){bot.act('held',{face:'dizzy',ms:60000});play('say','wow')}}
     }else if(through){vx=vy=0}
     else if(mode==='fly'){
       const f=flight

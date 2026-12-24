@@ -6,6 +6,7 @@ import {RoundedBoxGeometry} from './vendor/RoundedBoxGeometry.js'
 import {theatre,later,reduced} from './kit.js'
 import {bumps,lumps,spin,rounded} from './model.js'
 import {createVisitor} from './visitor.js'
+import {play} from './sound.js'
 
 const stage=document.querySelector('#stage'),machine=document.querySelector('.machine')
 const keys=[...document.querySelectorAll('.reel button')]
@@ -226,6 +227,58 @@ function open(){
     get at(){return {u:visitor.u,v:visitor.v}}
   }
 
+  // ---- turning the dial by hand ----
+  // It clicks from one channel to the next, and pulls a little towards the nearest.
+  const NOTCH=.62,knob=document.createElement('div')
+  let twist=null,letting=0,keen=0,wants=0
+  {
+    knob.className='knob'
+    for(const [k,v] of Object.entries({role:'slider',tabindex:0,'aria-label':'Channel dial','aria-valuemin':1,'aria-valuemax':CASES.length}))knob.setAttribute(k,v)
+    machine.append(knob)
+    const most=CASES.length-1,on=()=>stage.view?.on||0
+    let grip=null
+    const tell=()=>{knob.setAttribute('aria-valuenow',on()+1);knob.setAttribute('aria-valuetext',stage.names?.[on()]||'')}
+    const tune=n=>{wants=n;stage.tune(n);play('notch')}
+    // Where it is let go of, it falls into place.
+    const rest=n=>{twist=n;clearTimeout(letting);letting=setTimeout(()=>{twist=null;view.wake()},650);view.wake()}
+    const angle=e=>{const r=knob.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;return Math.hypot(x,y)<r.width*.1?null:Math.atan2(y,x)}
+    knob.addEventListener('pointerdown',e=>{
+      if(e.button)return
+      clearTimeout(letting);knob.setPointerCapture(e.pointerId);knob.classList.add('turning')
+      wants=on();grip={last:angle(e),turned:0,from:wants,far:0}
+    })
+    knob.addEventListener('pointermove',e=>{
+      if(!grip)return
+      const a=angle(e)
+      if(a===null)return
+      if(grip.last!==null){let by=a-grip.last;by-=Math.round(by/6.2832)*6.2832;grip.turned+=by;grip.far=Math.max(grip.far,Math.abs(grip.turned))}
+      grip.last=a
+      // Past the ends it gives a little and no more, and turning back is felt at once.
+      grip.turned=clamp(grip.turned,(-grip.from-.45)*NOTCH,(most-grip.from+.45)*NOTCH)
+      const at=grip.from+grip.turned/NOTCH,n=clamp(Math.abs(at-wants)>.56?Math.round(at):wants,0,most),off=clamp(at-n,-.56,.56)
+      if(n!==wants)tune(n)
+      twist=n+Math.sign(off)*Math.abs(off*1.78)**1.7*.42
+      view.wake()
+    })
+    const done=()=>{
+      if(!grip)return
+      const {far}=grip
+      grip=null;knob.classList.remove('turning')
+      // Only pressed: on to the next one.
+      if(far<.12)tune((wants+1)%CASES.length)
+      rest(wants)
+    }
+    knob.addEventListener('pointerup',done);knob.addEventListener('pointercancel',done)
+    knob.addEventListener('keydown',e=>{
+      const by={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1}[e.key]
+      if(!by)return
+      e.preventDefault()
+      const n=clamp(on()+by,0,most);if(n!==on())tune(n)
+    })
+    knob.addEventListener('pointerenter',()=>{keen=1;view.wake()});knob.addEventListener('pointerleave',()=>{keen=0;view.wake()})
+    stage.addEventListener('shown',tell);tell()
+  }
+
   // ---- what is on ----
   const small=matchMedia('(max-width:800px)').matches,reels=CASES.map(()=>null)
   const fetching=[]
@@ -293,10 +346,10 @@ function open(){
     pv+=((aimX+travel*.035-pitch)*70-pv*10)*dt;pitch+=pv*dt
     if(still){yaw=aimY;pitch=aimX}
     body.rotation.set(pitch,yaw,0)
-    const goal=(pos-2)*.62
-    tv+=((goal-turn)*150-tv*13)*dt;turn+=tv*dt;if(still)turn=goal
-    dial.rotation.y=-turn
-    let busy=visitor.here||held||hole.z>0||wave.z<2.4||Math.abs(yv)+Math.abs(pv)+Math.abs(tv)>.0015||Math.abs(aimY-yaw)+Math.abs(goal-turn)>.002||warm>.001&&warm<.996
+    const goal=((twist??pos)-2)*NOTCH,firm=twist===null?1:3.4
+    tv+=((goal-turn)*150*firm-tv*13*Math.sqrt(firm)*1.2)*dt;turn+=tv*dt;if(still)turn=goal
+    dial.rotation.y=-turn;dial.scale.setScalar(dial.scale.x+(.88+.035*keen-dial.scale.x)*Math.min(1,dt*12))
+    let busy=Math.abs(.88+.035*keen-dial.scale.x)>.001||visitor.here||held||hole.z>0||wave.z<2.4||Math.abs(yv)+Math.abs(pv)+Math.abs(tv)>.0015||Math.abs(aimY-yaw)+Math.abs(goal-turn)>.002||warm>.001&&warm<.996
     buttons.forEach((q,n)=>{
       const down=n===on?1:0
       q.v+=((down-q.in)*420-q.v*26)*dt;q.in+=q.v*dt
@@ -332,7 +385,7 @@ function open(){
     el.addEventListener('pointerleave',()=>{hot=-1;view.wake()})
   })
   stage.addEventListener('shown',view.wake)
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();machine.classList.remove('built');canvas.style.display='none';stage.perch=stage.glass=stage.tube=null})
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();machine.classList.remove('built');canvas.style.display='none';knob.remove();stage.perch=stage.glass=stage.tube=null})
   return view.begin().then(()=>{
     machine.classList.add('built');view.wake()
     // Behind the cover all five pictures are fetched straight away, the one that is on first.

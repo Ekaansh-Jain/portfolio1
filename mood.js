@@ -1,14 +1,16 @@
 // How the robot feels, and why. Three slow values (happy, tired, cold) colour its
 // resting face at all times, and what happens to it moves them: being stroked or
 // poked, hit by a tool, snowed on, whisked across the page, or left alone.
+import {say} from './sound.js'
 const TAU=Math.PI*2
-const hour=new Date().getHours(),late=hour>=23||hour<6
+// Late in the evening its screen is turned down a little, and it yawns now and then.
+const hour=new Date().getHours(),late=hour>=22||hour<6
 // Where its spirits settle in each section.
 const natural={'-1':.2,0:.15,1:.05,2:.25,3:.15,4:.2,5:-.1,6:.85,7:.4,8:.7}
 const pastimes={'-1':['curious','whistle'],5:['curious'],6:['proud','cool'],7:['whistle','think'],8:['pad','pad','wink']}
 
 export function temperament({host,bot,face,reduced}){
-  const s={joy:.2,tired:0,cold:0,rushing:false}
+  const s={joy:.2,tired:0,cold:0,rushing:false,late}
   const now=()=>performance.now()
   let touched=now(),next=touched+9000,asleep=false,turn=0
   let pokes=0,poked=-1e4,lingering=0,busyUntil=0
@@ -18,24 +20,38 @@ export function temperament({host,bot,face,reduced}){
   const nudge=v=>{s.joy=Math.max(-1,Math.min(1,s.joy+v))}
   // Small reactions keep out of each other's way.
   function react(name,ms,rest){
-    if(reduced.matches||face.busy||now()<busyUntil||document.hidden)return false
+    if(reduced.matches||face.busy||!bot.turns.free||now()<busyUntil||document.hidden)return false
     busyUntil=now()+rest
-    bot.feel(name,ms)
-    return true
+    return bot.feel(name,ms,'idle')
   }
-  function stirred(){
-    const idle=now()-touched
-    touched=now();next=touched+7500+Math.random()*3500
+  let since=0,quick=0,crept=0,yawns=0
+  function stirred(e){
+    const sleeping=asleep&&face.name==='sleepy'
+    let boo=e.type==='pointerdown'
+    if(sleeping&&e.type==='pointermove'){
+      // You can creep up on it. Move quickly and it nearly jumps out of its skin.
+      const t=now(),by=Math.hypot(e.movementX,e.movementY)
+      if(t-since>120){since=t;quick=0}
+      quick+=by;crept+=by
+      boo=quick>innerWidth*.075
+      if(!boo&&crept<innerWidth*.45)return
+    }
+    touched=now();next=touched+7500+Math.random()*3500;crept=quick=0
     if(!asleep)return
     asleep=false
-    // Startled awake, then either pleased to see you or a little embarrassed.
-    if(face.name==='sleepy')bot.show({face:'wow',ms:620},{face:idle>60000?'joy':'shy',ms:1300})
+    if(!sleeping)return
+    if(boo){
+      bot.act('boo',{face:'wow',ms:720},{face:'shy',ms:2100});bot.gesture('start');bot.startle()
+      say('wow');setTimeout(say,760,'shy')
+    }else if(e.type==='pointermove')yawn(1700)
+    else bot.act('boo',{face:'wow',ms:620},{face:'shy',ms:1300})
   }
+  function yawn(ms=2500){if(bot.feel('yawn',ms,'idle'))say('yawn')}
   addEventListener('scroll',stirred,{passive:true})
   addEventListener('keydown',stirred)
   addEventListener('pointerdown',stirred,{passive:true})
   addEventListener('pointermove',e=>{
-    stirred()
+    stirred(e)
     const t=now(),gap=Math.max(1,t-moved),dx=e.clientX-px,dy=e.clientY-py
     moved=t
     const ax=at.x-px,ay=at.y-py,before=Math.hypot(ax,ay)
@@ -43,9 +59,9 @@ export function temperament({host,bot,face,reduced}){
     if(gap>160||e.buttons)return void(angle=null)
     const cx=px-at.x,cy=py-at.y,d=Math.hypot(cx,cy),pace=Math.hypot(dx,dy)/gap
     // Something rushing straight at its face.
-    if(before>at.w*.62&&d<at.w*.62&&pace>2.6&&(dx*ax+dy*ay)/(before*Math.hypot(dx,dy)+1)>.8&&react('wow',760,9000))bot.gesture('back')
+    if(before>at.w*.62&&d<at.w*.62&&pace>2.6&&(dx*ax+dy*ay)/(before*Math.hypot(dx,dy)+1)>.8&&react('wow',760,20000))bot.gesture('back')
     // Going round and round it.
-    if(d>at.w*.25&&d<at.w*1.5){
+    if(d>at.w*.42&&d<at.w*1.5){
       const a=Math.atan2(cy,cx)
       if(angle!==null){
         let step=a-angle
@@ -106,16 +122,16 @@ export function temperament({host,bot,face,reduced}){
     s.tired+=(Math.max(0,Math.min(1,(idle-bed*.5)/(bed*.5)))-s.tired)*Math.min(1,dt*(idle<1?5:1.2))
     if(document.hidden)return
     if(asleep){if(face.name!=='sleepy')asleep=false;return}
-    if(idle>bed&&!face.busy){asleep=true;bot.show({face:'sleepy'});return}
+    if(idle>bed&&!face.busy&&bot.turns.free){asleep=true;crept=quick=0;bot.act('idle',{face:'sleepy'});return}
     // Resting the pointer on it for a while makes it bashful.
-    if(lingering&&t-lingering>1500&&t-poked>2500&&t-moved>260){lingering=t+15000;react('shy',1700,8000)}
-    if(t<next||face.busy)return
+    if(lingering&&t-lingering>3400&&t-poked>4000&&t-moved>900){lingering=t+40000;react('shy',1700,12000)}
+    if(t<next||face.busy||!bot.turns.free)return
     next=t+(where.active===8?4200:7500)+Math.random()*(where.active===8?1800:4000)
     const list=where.active===6&&s.chilly?['sniffle']:pastimes[where.active]
-    if(where.active===5&&frost>.75)bot.feel(turn++%3===1?'brr':'cold',2500)
-    else if(s.joy<-.35)bot.feel(turn++%2?'sad':'grumpy',2100)
-    else if(late&&where.active!==5&&turn++%2)bot.feel('sleepy',2300)
-    else if(list){const face=list[turn++%list.length];bot.feel(face,face==='pad'?3000:2500)}
+    if(where.active===5&&frost>.75)bot.feel(turn++%3===1?'brr':'cold',2500,'idle')
+    else if(s.joy<-.35)bot.feel(turn++%2?'sad':'grumpy',2100,'idle')
+    else if(late&&where.active!==5&&!(yawns++%3))yawn()
+    else if(list){const face=list[turn++%list.length];bot.feel(face,face==='pad'?3000:2500,'idle')}
   }
   return s
 }

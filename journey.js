@@ -94,21 +94,33 @@ export function journey(host,bot,hands,game){
   })
   lake.addEventListener('taken',()=>bot.show({face:'love',ms:2200}))
   get('#copy').addEventListener('click',()=>{play('copied');bot.show({face:'draw',d:'M2 5h20v14H2zM2 6l10 8L22 6',ms:1300},{face:'love',ms:1600});impact=performance.now()})
-  host.onpointerenter=()=>{hover=1;if(active===8&&!game.open&&!g&&surfaced)bot.show({face:'pad',ms:2600})}
-  // Or type the word, wherever you are on the page.
-  let typed=''
+  host.onpointerenter=()=>{hover=1;if(active===8&&!game.open&&!g&&surfaced&&bot.turns.free)bot.feel('pad',2600,'idle')}
+  // Or type the word, wherever you are on the page. It also answers when you say hello.
+  let typed='',typedAt=0
   addEventListener('keydown',e=>{
     if(e.key.length>1||e.metaKey||e.ctrlKey||e.altKey||quiet()||game.open)return
-    typed=(typed+e.key.toLowerCase()).slice(-4)
-    if(typed!=='play')return
+    if(e.timeStamp-typedAt>1500)typed=''
+    typedAt=e.timeStamp
+    typed=(typed+e.key.toLowerCase()).slice(-5)
+    if(/^(hi|hey|hello)$/.test(typed)&&active!==7)return hello()
+    if(!typed.endsWith('play'))return
     typed='';wanted=true
     if(active!==8)stage.glideTo(document.documentElement.scrollHeight)
   })
   host.onpointerleave=()=>{hover=0}
+  function hello(){
+    const wins=active===6
+    if(!bot.act('hi',{face:'say',text:'HI!',color:'#ff7430',ms:1500},{face:wins?'proud':'joy',ms:1500}))return
+    bot.gesture('hop');say(wins?'proud':'joy')
+  }
   host.onclick=()=>{
     if(active===7)keyboard.dispatchEvent(new Event('advance'))
+    else if(bot.snowy&&active!==8){
+      if(active===5)past.dispatchEvent(new CustomEvent('shake',{detail:centre(host)}))
+      bot.shakeOff()
+    }
     else if(active>=0&&active<=4)stage.replay(true)
-    else if(active===5){play('snow');say('cold');bot.spin();bot.feel('joy',2000);bot.mood.nudge(.3);past.dispatchEvent(new CustomEvent('shake',{detail:centre(host)}))}
+    else if(active===5){play('snow');bot.spin();bot.feel('joy',2000,'press');bot.mood.nudge(.3);past.dispatchEvent(new CustomEvent('shake',{detail:centre(host)}))}
     else if(active===6){bot.gesture('hop');wins.dispatchEvent(new Event('advance'))}
     else if(active===8){if(game.open)game.press();else enterGame()}
     else bot.next()
