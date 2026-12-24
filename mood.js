@@ -69,7 +69,7 @@ export function temperament({host,bot,face,reduced}){
         circled=Math.sign(step)===Math.sign(circled)||!circled?circled+step:step
       }
       angle=a
-      if(Math.abs(circled)>TAU*2.6){circled=0;react('dizzy',2200,6000)}
+      if(Math.abs(circled)>TAU*2.6){circled=0;if(react('dizzy',2200,6000))bot.hiccup(2.3)}
     }else{angle=null;circled=0}
   },{passive:true})
   host.addEventListener('pointerenter',()=>{lingering=now()})
@@ -81,8 +81,20 @@ export function temperament({host,bot,face,reduced}){
   })
   let away=0
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)away=now()
-    else if(away&&now()-away>8000)setTimeout(()=>{busyUntil=0;react(at?.active===6?'proud':'joy',1700,4000)},350)
+    if(document.hidden){away=now();return}
+    // It fell asleep waiting for you. It needs a moment to see who it is.
+    const gone=away?now()-away:0,dark=document.documentElement.classList
+    away=0
+    if(gone<8000||reduced.matches||at.active===7||document.querySelector('dialog').open||dark.contains('asleep')||dark.contains('arriving'))return
+    const wins=at.active===6
+    asleep=false;s.tired=1
+    if(!bot.act('miss',{face:'sleepy',ms:1050},{face:'wow',ms:460},{face:wins?'proud':gone>45000?'love':'joy',ms:1900}))return
+    setTimeout(()=>{
+      touched=now();next=touched+9000
+      if(!bot.turns.has('miss'))return
+      bot.gesture('hop');say('missed')
+      if(gone>45000&&!wins)bot.hearts(true)
+    },1050)
   })
   for(const [where,name] of [['.address a','stars'],['.signature a[aria-label]','wink'],['.detail a','proud']])
     for(const el of document.querySelectorAll(where))el.addEventListener('pointerenter',()=>react(name,1300,5000))

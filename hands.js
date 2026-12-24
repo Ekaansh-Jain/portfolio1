@@ -113,7 +113,7 @@ export function createHands({host,bot,reduced}){
   // How it feels about what just happened.
   function settle(){
     const wins=home.active===6
-    if(shakes>4){bot.feel('dizzy',2300,'held');say('dizzy');bot.mood.nudge(-.15)}
+    if(shakes>4){bot.feel('dizzy',2300,'held');bot.hiccup(2.4);say('dizzy');bot.mood.nudge(-.15)}
     else if(far>home.H*.34){bot.act('held',{face:'ouch',ms:650},{face:wins?'proud':'joy',ms:1500});say('ouch')}
     else{bot.feel(wins?'proud':'joy',1500,'held');say(wins?'proud':'joy');bot.mood.nudge(.15)}
   }

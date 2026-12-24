@@ -17,7 +17,7 @@ const TWICE=290,ANSWER=.62
 export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
   const flakes=createFlakes(scene),wins=document.querySelector('.wins'),HALF=Math.tan(Math.PI*16/180)
   const v=new T.Vector3(),a={x:0,y:0},b={x:0,y:0},c={x:0,y:0}
-  const s={pitch:0,roll:0,yaw:0,x:0,y:0,z:0,ring:0,kick:0,bare:0,look:null,shed:false,left:0,pace:7,flakes,ping,sneeze,plop,shakeOff,tip:()=>spotOf(),update,get lively(){return now()<until},get airborne(){return airborne&&flakes.alive},get chilly(){return now()-caught<15000}}
+  const s={pitch:0,roll:0,yaw:0,x:0,y:0,z:0,ring:0,kick:0,bare:0,look:null,shed:false,left:0,pace:7,flakes,ping,sneeze,plop,shakeOff,tip:()=>spotOf(),eye,update,get lively(){return now()<until},get airborne(){return airborne&&flakes.alive},get chilly(){return now()-caught<15000}}
   const now=()=>performance.now()
   let at={x:0,y:0,w:1,active:-1,near:0,frost:0},until=0,airborne=false
   const stir=ms=>{until=Math.max(until,now()+ms)}
@@ -36,6 +36,11 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
     const rx=b.x-a.x,ry=b.y-a.y,ux=c.x-a.x,uy=c.y-a.y,dx=x-a.x,dy=y-a.y,d=rx*uy-ry*ux
     const p=(dx*uy-dy*ux)/d,q=(rx*dy-ry*dx)/d
     return rx>at.w*.08&&Math.abs(p)**VISOR.n+Math.abs(q)**VISOR.n<1?{what:'glass',p,q}:null
+  }
+
+  // Is one of its eyes there? Wherever its head has turned to.
+  function eye(x,y){
+    return [-.51,.51].some(e=>{const k=spot(a,e,.05,.97);return Math.abs(x-a.x)<.27*k&&Math.abs(y-a.y)<.4*k})
   }
 
   // ---- the ball ----

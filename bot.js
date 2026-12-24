@@ -15,7 +15,9 @@ import {createFrost} from './frost.js'
 import {createPeek} from './peek.js'
 import {createTricks} from './tricks.js'
 import {createHabits} from './habits.js'
+import {createAntics} from './antics.js'
 import {createTurns} from './turns.js'
+import {createCap,festive} from './cap.js'
 const host=document.querySelector('.bot')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const TAU=Math.PI*2
@@ -38,7 +40,9 @@ function init(){
   Object.assign(key.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:2,far:13})
   const rim=new T.DirectionalLight(0xffe7d8,1.6)
   rim.position.set(3,2,-4)
-  const {body,antenna,beacon,screen,glass,surfaces}=build(),wet=createWet(),winterly=createFrost({body,antenna,beacon,glass,surfaces},wet),shore=createShore(renderer)
+  const {body,antenna,beacon,screen,glass,surfaces}=build(),cap=festive()?createCap(body):null
+  if(cap)surfaces.push(cap.felt)
+  const wet=createWet(),winterly=createFrost({body,antenna,beacon,glass,surfaces},wet),shore=createShore(renderer)
   scene.add(body,key,rim)
   const face=createFace(wet.glass),drops=createDrops(scene)
   screen(face.material)
@@ -100,6 +104,8 @@ function init(){
     // Snow on its head tickles once it is out of the cold.
     get snowy(){return frost>.18&&!reduced.matches},
     shakeOff:()=>tricks.shakeOff(),
+    // What being dizzy leads to.
+    hiccup:after=>antics.hiccup(after),
     startle(){tricks.kick+=7;tricks.ring=1},
     sneeze:after=>tricks.sneeze(after),
     hearts
@@ -121,6 +127,7 @@ function init(){
   const mood=temperament({host,bot,face,reduced})
   const hands=createHands({host,bot,reduced}),tricks=createTricks({host,bot,face,body,antenna,hands,reduced,scene})
   const habits=createHabits({bot,face,hands,tricks,reduced,game})
+  const antics=createAntics({host,bot,face,hands,tricks,reduced,game})
   const travel=journey(host,bot,hands,game)
   const night=createNight(bot)
   function stop(){game.leave();play('close')}
@@ -159,8 +166,8 @@ function init(){
     game.update(dt,close)
     mood.chilly=tricks.chilly
     if(!still)mood.update(dt,{x:cx,y:cy,w:width,active},winter<.5?0:frost)
-    if(!still){tricks.update(dt,t,{x:cx,y:cy,w:width,active,near,frost});habits.update(dt,t,{x:cx,y:cy,w:width,active,near,floating:within})}
-    if(tricks.lively||habits.lively)wake(120)
+    if(!still){tricks.update(dt,t,{x:cx,y:cy,w:width,active,near,frost});const where={x:cx,y:cy,w:width,active,near,floating:within};habits.update(dt,t,where);antics.update(dt,t,where)}
+    if(tricks.lively||habits.lively||antics.lively||cap?.lively)wake(120)
     const wild=drops.wild||tricks.airborne
     const weary=still?0:mood.tired
     beacon.emissiveIntensity=night.busy?night.beacon:(mood.late?.6:1)*(face.busy?.85:.16)+.15*Math.sin(t*(face.busy?9:2.9))*(mood.late?.6:1)
@@ -302,6 +309,7 @@ function init(){
     if(spinning>1.2||pat>.4||snow&&frost>=snow)snowing=0
     if(tricks.shed&&frost>tricks.left){frost=Math.max(tricks.left,frost-dt*tricks.pace);snowing=0}
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
+    cap?.update(dt,frost,still,width*Math.min(devicePixelRatio,2))
     body.updateMatrixWorld()
     wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
     winterly.update(frost,t,chill,still,thaw,tricks.bare)

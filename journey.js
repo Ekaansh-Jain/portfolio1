@@ -43,6 +43,8 @@ const AFLOAT=.215,SWIM=3.1
 export const closeUp=(W,H)=>Math.max(W*1.045/.542,H*1.08/.38)
 // Coming up for a game, in seconds: out of the river, shaking itself dry, then up to you.
 const LEAP=.44,DRY=LEAP*.82,ZOOM=1
+// The envelope it shows when you take the address, and a wink.
+const ENVELOPE=[{face:'draw',d:'M2 5h20v14H2zM2 6l10 8L22 6',ms:1300},{face:'wink',ms:1400}]
 export function journey(host,bot,hands,game){
   // What it thinks of that depends on how long it has been standing in the snow.
   const frozen=()=>bot.mood.cold>.7
@@ -93,7 +95,14 @@ export function journey(host,bot,hands,game){
     for(let i=0;i<4;i++)setTimeout(()=>lake.dispatchEvent(new CustomEvent('ripple',{detail:{x:swimming.x,y:swimming.water,power:.32}})),i*400)
   })
   lake.addEventListener('taken',()=>bot.show({face:'love',ms:2200}))
-  get('#copy').addEventListener('click',()=>{play('copied');bot.show({face:'draw',d:'M2 5h20v14H2zM2 6l10 8L22 6',ms:1300},{face:'love',ms:1600});impact=performance.now()})
+  get('#copy').addEventListener('click',()=>{play('copied');bot.show(...ENVELOPE);setTimeout(say,1250,'wink');impact=performance.now()})
+  // Copied by hand, it notices that as well.
+  document.addEventListener('copy',()=>{
+    const text=String(getSelection())
+    if(text.trim().length<3||quiet()||game.open)return
+    const steps=text.includes('@')?ENVELOPE:[{face:'curious',ms:650},{face:'wink',ms:1300}]
+    if(bot.act('press',...steps))setTimeout(say,steps[0].ms-50,'wink')
+  })
   host.onpointerenter=()=>{hover=1;if(active===8&&!game.open&&!g&&surfaced&&bot.turns.free)bot.feel('pad',2600,'idle')}
   // Or type the word, wherever you are on the page. It also answers when you say hello.
   let typed='',typedAt=0
@@ -102,6 +111,7 @@ export function journey(host,bot,hands,game){
     if(e.timeStamp-typedAt>1500)typed=''
     typedAt=e.timeStamp
     typed=(typed+e.key.toLowerCase()).slice(-5)
+    if(typed.endsWith('pico')&&active!==7){typed='';return called()}
     if(/^(hi|hey|hello)$/.test(typed)&&active!==7)return hello()
     if(!typed.endsWith('play'))return
     typed='';wanted=true
@@ -110,8 +120,14 @@ export function journey(host,bot,hands,game){
   host.onpointerleave=()=>{hover=0}
   function hello(){
     const wins=active===6
-    if(!bot.act('hi',{face:'say',text:'HI!',color:'#ff7430',ms:1500},{face:wins?'proud':'joy',ms:1500}))return
+    if(!bot.act('hi',{face:'say',text:'HI!',color:'#ff7430',ms:1050},{face:'say',text:"I’M",ms:620},{face:'say',text:'PICO',color:'#ff7430',ms:1350},{face:wins?'proud':'joy',ms:1500}))return
     bot.gesture('hop');say(wins?'proud':'joy')
+  }
+  // Somebody knows its name.
+  function called(){
+    const wins=active===6
+    if(!bot.act('hi',{face:'wow',ms:480},{face:'say',text:'PICO!',color:'#ff7430',ms:1500},{face:wins?'proud':'stars',ms:1700}))return
+    say('called');setTimeout(()=>{if(bot.turns.has('hi')){bot.spin();bot.gesture('hop')}},480)
   }
   host.onclick=()=>{
     if(active===7)keyboard.dispatchEvent(new Event('advance'))

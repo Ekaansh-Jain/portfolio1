@@ -90,6 +90,9 @@ export function instrument(ctx,out){
     think:()=>[0,1,2].forEach(i=>chirp(i*.13,560+i*40,560+i*40,.045,{g:.055})),
     ouch:()=>chirp(0,1500,640,.13,{g:.1}),
     giggle:()=>[0,1,2,3].forEach(i=>chirp(i*.098,1010+(i%2)*170,1330+(i%2)*150,.055,{g:.07})),
+    peekaboo:()=>{chirp(0,560,600,.09,{g:.08});chirp(.13,760,1420,.2,{g:.095,wob:18})},
+    called:()=>{chirp(0,520,1180,.16,{g:.09});[9,12,14].forEach((k,i)=>tone(.42+i*.07,C[k]*2,.3,.03));chirp(.46,880,1380,.2,{g:.08,wob:20})},
+    missed:()=>{chirp(0,430,1180,.2,{g:.09});chirp(.42,740,1090,.1);chirp(.55,1040,1560,.2,{wob:24})},
     yawn:()=>{chirp(0,330,560,.5,{g:.05,wob:10,rate:3,bend:.9,rise:.12});chirp(.55,560,250,.75,{g:.055,wob:18,rate:4,rise:.05})},
     tears:()=>{for(let i=0;i<5;i++)chirp(i*.092,1130-i*52,840-i*42,.058,{g:.085})}
   }
@@ -109,6 +112,9 @@ export function instrument(ctx,out){
     hitch:i=>{chirp(0,430+i*120,560+i*190,.13,{g:.06});noise(0,.14,{from:1500+i*300,to:3000,g:.012,q:.9,rise:.08})},
     sneeze:()=>{noise(0,.3,{from:4200,to:520,g:.085,q:.6,rise:.006});chirp(0,1650,430,.2,{g:.095});chirp(.015,300,150,.2,{type:'triangle',g:.1,over:0})},
     sniff:()=>noise(0,.13,{from:1300,to:3600,g:.022,q:1.1,rise:.09}),
+    hic:i=>{chirp(0,360+i*30,1050+i*70,.075,{g:.095,rise:.005,bend:.95});tone(.078,240,.03,.03,'triangle')},
+    // One soft wooden note for each tap.
+    groove:i=>{const f=C[[0,4,2,5,3,7,4,2][i]]*2;tone(0,f,.26,.05);tone(0,f*3.93,.06,.014)},
     // ---- things on the page ----
     tick:()=>tone(0,2350,.03,.012),
     show:i=>[[0,4,7],[2,5,9],[4,7,10],[5,7,12],[2,7,11]][i].forEach((k,j)=>tone(j*.075,C[k]*2,.3,.026)),

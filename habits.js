@@ -115,7 +115,7 @@ export function createHabits({bot,face,hands,tricks,reduced,game}){
       if(at.floating<1)return false
       tipping+=w.way*w.much*2.5
       if(turns.has('boat')){
-        if(w.many>3){if(bot.act('boat',{face:'dizzy',ms:1900}))say('dizzy')}
+        if(w.many>3){if(bot.act('boat',{face:'dizzy',ms:1900})){say('dizzy');bot.hiccup(2)}}
         else{bot.act('boat',{face:'wow',ms:480},{face:'curious',ms:1300});if(w.many===1)setTimeout(say,460,'curious')}
       }
       return false

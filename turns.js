@@ -4,9 +4,9 @@
 // something no more important. A few things never ask, because they go with anything: the
 // snow landing on its head, the ball on its antenna when it is pressed, and its hearts.
 const RANK={
-  idle:1,flake:1,lost:1,
-  rub:2,tickle:2,ball:2,boat:2,
-  page:3,press:3,knock:3,shed:3,hi:3,boo:3,sneeze:3,
+  idle:1,flake:1,lost:1,hide:1,hiccup:1,
+  rub:2,tickle:2,ball:2,boat:2,dance:2,
+  page:3,press:3,knock:3,shed:3,hi:3,boo:3,sneeze:3,miss:3,
   held:4
 }
 // What a page has to say is worth hearing out for this long. After that you may interrupt.

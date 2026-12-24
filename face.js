@@ -263,6 +263,39 @@ export function createFace(wet){
       else smile(30,17.4,4.4,.15)
       if(a>1.15){g.globalAlpha=1-ease((a-2)/.4);pill(52.6,14+ease((a-1.15)/1)*7,2.1,3.4,BLUE);g.globalAlpha=1}
     },
+    // Peekaboo. If it cannot see you, you are not there.
+    hide(t,a){
+      const k=ease(a*7)
+      both((x,q)=>{const y=EYE+1.6+Math.sin(t*9+q)*.25;g.beginPath();g.moveTo(x-6,y-1.4*q*k);g.quadraticCurveTo(x,y+1.5,x+6,y+1.4*q*k);stroke(3)})
+      smile(30,18.6,3.4+pulse(t,4)*.5,.17)
+    },
+    // Are you still there?
+    peep(t,a,s){
+      const k=ease(a*5)*(1-ease((a-1.25)*6))
+      g.beginPath();g.moveTo(LEFT-6,EYE+3);g.quadraticCurveTo(LEFT,EYE+3.1,LEFT+6,EYE+.2);stroke(3)
+      pill(RIGHT+s.x*2.5,EYE+1.4,10,2.4+9*k)
+      smile(31,18.6,3.2,.2)
+    },
+    found(t,a){
+      const k=1+.16*Math.exp(-a*8)*Math.cos(a*30)
+      both(x=>pill(x,EYE-.8,12.4*k,22.5*k))
+      laugh(30,18.8,4.9,4.5)
+    },
+    hic(t,a){
+      const k=Math.exp(-a*7)
+      both((x,q)=>{path([x+q*4.6,9.2],[x-q*4,13.6],[x+q*4.6,18]);stroke(2.9)})
+      g.beginPath();g.ellipse(30,21.4-3*k,2.2+1.2*k,1.6+2.8*k,0,0,TAU);fill()
+    },
+    // Eyes shut, on the beat.
+    groove(t,a,s,o){
+      const p=o.phase?.()??t*2,side=Math.cos(p*Math.PI),down=Math.cos(p*TAU)
+      both((x,q)=>arch(x+side*1.6,14.4+down*1.2-side*q*1.5,5.6,4.4,WARM,3))
+      smile(30+side*1.6,17.6+down*.9,4.2,.13,1.5)
+      for(let i=0;i<2;i++){
+        const n=((p*.25+i*.5)%1+1)%1,x=i?53-n*2+Math.sin(n*8)*1.4:7+n*2+Math.sin(n*8)*1.4,y=25-n*21
+        g.globalAlpha=Math.sin(n*Math.PI);g.beginPath();g.ellipse(x,y,1.6,1.2,-.3,0,TAU);fill(ORANGE);path([x+1.3,y],[x+1.3,y-5],[x+3.3,y-3.8]);stroke(1,ORANGE);g.globalAlpha=1
+      }
+    },
     // Would you like to play?
     pad(t,a,s){
       // An arcade machine with nobody at it: the controller, then the question, blinking.
