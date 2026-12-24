@@ -14,7 +14,7 @@ const BREATHS=[.12,.6,1.02],OUT=1.62,DONE=3
 // How long to wait for a second knock before a press is only a press.
 const TWICE=290,ANSWER=.62
 
-export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
+export function createTricks({host,bot,face,body,antenna,hands,reduced,scene,cap}){
   const flakes=createFlakes(scene),wins=document.querySelector('.wins'),HALF=Math.tan(Math.PI*16/180)
   const v=new T.Vector3(),a={x:0,y:0},b={x:0,y:0},c={x:0,y:0}
   const s={pitch:0,roll:0,yaw:0,x:0,y:0,z:0,ring:0,kick:0,bare:0,look:null,shed:false,left:0,pace:7,flakes,ping,sneeze,plop,shakeOff,tip:()=>spotOf(),eye,update,get lively(){return now()<until},get airborne(){return airborne&&flakes.alive},get chilly(){return now()-caught<15000}}
@@ -28,10 +28,14 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
     out.x=at.x+v.x*k;out.y=at.y-v.y*k
     return k
   }
-  // What is under the pointer: the ball, the glass, or neither.
+  // What is under the pointer: the ball, its hat at Christmas, the glass, or none of them.
   function under(x,y,room=1){
     const k=spot(a,0,.508,0,antenna),reach=Math.max(13,.186*k*1.35)*room
     if(Math.hypot(x-a.x,y-a.y)<reach)return {what:'ball',x:a.x,r:reach}
+    if(cap){
+      const k=spot(b,.12,.33,0,cap.hat)
+      if(((x-b.x)/(.62*k*room))**2+((y-b.y)/(.5*k*room))**2<1)return {what:'cap',x:b.x}
+    }
     spot(a,0,0,.95);spot(b,VISOR.a,0,.86);spot(c,0,VISOR.b,.9)
     const rx=b.x-a.x,ry=b.y-a.y,ux=c.x-a.x,uy=c.y-a.y,dx=x-a.x,dy=y-a.y,d=rx*uy-ry*ux
     const p=(dx*uy-dy*ux)/d,q=(rx*dy-ry*dx)/d
@@ -70,7 +74,7 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
     px=e.clientX;py=e.clientY;pt=now()
     if(e.pointerType!=='mouse'||reduced.matches||!hands.enabled||hands.held||at.near)return host.classList.remove('ball')
     if(Math.abs(px-at.x)>at.w*.4||Math.abs(py-at.y)>at.w*.5)return host.classList.remove('ball')
-    const on=under(px,py)?.what==='ball'
+    const on=['ball','cap'].includes(under(px,py)?.what)
     host.classList.toggle('ball',on)
     if(e.buttons||gap>90)return
     const dx=px-x,dy=py-y,long=Math.hypot(dx,dy)
@@ -84,6 +88,7 @@ export function createTricks({host,bot,face,body,antenna,hands,reduced,scene}){
   host.addEventListener('click',e=>{
     if(replay||!e.detail||reduced.matches||!hands.enabled)return
     const on=under(e.clientX,e.clientY)
+    if(on?.what==='cap'&&!taps.length){e.stopImmediatePropagation();cap.flick(e.clientX<=on.x?1:-1);play('jingle',1);stir(1500);return bot.carol()}
     // With snow on its head any press is to get that off, and there is nothing to wait for.
     if(bot.snowy&&on?.what!=='ball'&&!taps.length)return
     if(on?.what==='ball'){e.stopImmediatePropagation();return ping(e.clientX<=on.x?-1:1)}

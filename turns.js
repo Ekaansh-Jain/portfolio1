@@ -6,7 +6,7 @@
 const RANK={
   idle:1,flake:1,lost:1,hide:1,hiccup:1,
   rub:2,tickle:2,ball:2,boat:2,dance:2,
-  page:3,press:3,knock:3,shed:3,hi:3,boo:3,sneeze:3,miss:3,
+  page:3,press:3,knock:3,shed:3,hi:3,boo:3,sneeze:3,miss:3,sing:3,
   held:4
 }
 // What a page has to say is worth hearing out for this long. After that you may interrupt.

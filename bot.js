@@ -41,7 +41,8 @@ function init(){
   const rim=new T.DirectionalLight(0xffe7d8,1.6)
   rim.position.set(3,2,-4)
   const {body,antenna,beacon,screen,glass,surfaces}=build(),cap=festive()?createCap(body):null
-  if(cap)surfaces.push(cap.felt)
+  // The hat can be pressed as well, so there is a little more of it to reach.
+  if(cap){surfaces.push(cap.felt);host.style.clipPath='ellipse(43% 42.5% at 50% 49%)'}
   const wet=createWet(),winterly=createFrost({body,antenna,beacon,glass,surfaces},wet),shore=createShore(renderer)
   scene.add(body,key,rim)
   const face=createFace(wet.glass),drops=createDrops(scene)
@@ -104,6 +105,8 @@ function init(){
     // Snow on its head tickles once it is out of the cold.
     get snowy(){return frost>.18&&!reduced.matches},
     shakeOff:()=>tricks.shakeOff(),
+    // A press on its hat.
+    carol:()=>antics.carol(),
     // What being dizzy leads to.
     hiccup:after=>antics.hiccup(after),
     startle(){tricks.kick+=7;tricks.ring=1},
@@ -125,7 +128,7 @@ function init(){
     }
   }
   const mood=temperament({host,bot,face,reduced})
-  const hands=createHands({host,bot,reduced}),tricks=createTricks({host,bot,face,body,antenna,hands,reduced,scene})
+  const hands=createHands({host,bot,reduced}),tricks=createTricks({host,bot,face,body,antenna,hands,reduced,scene,cap})
   const habits=createHabits({bot,face,hands,tricks,reduced,game})
   const antics=createAntics({host,bot,face,hands,tricks,reduced,game})
   const travel=journey(host,bot,hands,game)

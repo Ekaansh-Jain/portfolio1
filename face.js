@@ -296,6 +296,45 @@ export function createFace(wet){
         g.globalAlpha=Math.sin(n*Math.PI);g.beginPath();g.ellipse(x,y,1.6,1.2,-.3,0,TAU);fill(ORANGE);path([x+1.3,y],[x+1.3,y-5],[x+3.3,y-3.8]);stroke(1,ORANGE);g.globalAlpha=1
       }
     },
+    // Singing, eyes shut. The mouth opens for every note.
+    carol(t,a,s,o){
+      const m=o.mouth?.()??.6,p=o.phase?.()??0,side=Math.cos(p*Math.PI)
+      both((x,q)=>arch(x+side*1.4,13.4-m*.9-side*q*1.2,5.6,4,WARM,2.9))
+      const x=30+side*1.4
+      if(m>.12){
+        const w=2.1+1.1*m,h=1.1+3.3*m
+        g.beginPath();g.ellipse(x,20.6,w,h,0,0,TAU);fill()
+        g.save();g.clip();g.beginPath();g.ellipse(x,20.6+h*.85,w*.85,h*.55,0,0,TAU);fill(RED);g.restore()
+      }else smile(x,18,3.8,.16)
+      both((x,q)=>{for(let i=0;i<2;i++){path([x+q*5+i*2.4-2.2,23],[x+q*5+i*2.4-.9,20.4]);stroke(1.1,BLUSH)}})
+    },
+    // Santa himself, on a snowy night.
+    santa(t,a,s,o){
+      const m=o.mouth?.()??.5,p=o.phase?.()??0,k=ease(a*4),SNOW='#eef4ff',SKIN='#ffb488',HAT='#ff2f28'
+      for(let i=0;i<13;i++){
+        const y=((i*.377+t*(.1+i%3*.035))%1)*33-1.5,x=(i*17.3+Math.sin(t*.9+i)*1.6+60)%60
+        if(x>15&&x<45)continue
+        g.globalAlpha=.55+.3*(i%2);g.beginPath();g.arc(x,y,.62+.18*(i%2),0,TAU);fill('#bcd8ff');g.globalAlpha=1
+      }
+      g.save();g.translate(30,15+(1-k)*26);g.rotate(Math.cos(p*Math.PI)*.07);g.translate(0,-Math.cos(p*TAU)*.6)
+      // The beard is drawn first, then everything that lies on top of it.
+      g.beginPath();for(const [x,y,r] of [[-8,1.5,3.6],[8,1.5,3.6],[-7.2,6,4.1],[7.2,6,4.1],[-3.8,9.8,4],[3.8,9.8,4],[0,11.6,3.5],[0,5,7]]){g.moveTo(x+r,y);g.arc(x,y,r,0,TAU)}fill(SNOW)
+      g.beginPath();g.roundRect(-7.6,-6.2,15.2,10.4,4.6);fill(SKIN)
+      g.beginPath();g.moveTo(-8.6,-6);g.quadraticCurveTo(-7,-14.6,1.5,-14.6);g.quadraticCurveTo(10,-14.4,13,-6.4);g.quadraticCurveTo(9.6,-9.4,7.4,-9);g.lineTo(8.6,-6);g.closePath();fill(HAT)
+      g.beginPath();g.arc(13,-5,2.3,0,TAU);fill(SNOW)
+      g.beginPath();g.roundRect(-9.8,-7.9,19.6,3.7,1.8);fill(SNOW)
+      // Cut out rather than painted: on a screen like this, dark is where nothing is lit.
+      const cut=fn=>{g.save();g.globalCompositeOperation='destination-out';fn();g.restore()}
+      const wink=a>1.5&&a<2.1
+      cut(()=>{for(const q of [-1,1]){if(wink&&q>0){g.beginPath();g.moveTo(2.1,-.9);g.quadraticCurveTo(3.8,-2.5,5.5,-.9);stroke(1.3)}else{g.beginPath();g.ellipse(q*3.8,-1.4,1.15,1.6,0,0,TAU);fill()}}})
+      cut(()=>{g.beginPath();g.ellipse(0,5.3+m*.9,2.3+m*.5,.5+2*m,0,0,TAU);fill()})
+      if(m>.3){g.beginPath();g.ellipse(0,6.2+m*1.5,1.6,.9*m,0,0,TAU);fill(RED)}
+      // The moustache, with a dark line around it so that it stands out from the beard.
+      const lip=()=>{g.beginPath();g.moveTo(0,1.7);g.bezierCurveTo(3.4,.6,6.2,2.2,8.2,1.2);g.bezierCurveTo(7.4,5.2,2.6,5.4,0,3.6);g.bezierCurveTo(-2.6,5.4,-7.4,5.2,-8.2,1.2);g.bezierCurveTo(-6.2,2.2,-3.4,.6,0,1.7);g.closePath()}
+      cut(()=>{lip();stroke(1.5)});lip();fill(SNOW)
+      cut(()=>{g.beginPath();g.arc(0,1,2.3,0,TAU);fill()});g.beginPath();g.arc(0,.9,1.7,0,TAU);fill('#ff6a4d')
+      g.restore()
+    },
     // Would you like to play?
     pad(t,a,s){
       // An arcade machine with nobody at it: the controller, then the question, blinking.

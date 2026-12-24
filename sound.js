@@ -27,8 +27,8 @@ export function instrument(ctx,out){
     g.exponentialRampToValueAtTime(.0001,t+rise+hold+fall)
   }
   // One syllable: a pitch that slides, with a second voice an octave up.
-  function chirp(at,from,to,d,{g=.1,wob=0,rate=8,type='sine',over=.16,rise=.012,bend=.8}={}){
-    const t=now+at,k=1+(Math.random()-.5)*.035
+  function chirp(at,from,to,d,{g=.1,wob=0,rate=8,type='sine',over=.16,rise=.012,bend=.8,loose=.035}={}){
+    const t=now+at,k=1+(Math.random()-.5)*loose
     for(const [m,level,shape] of [[1,1,type],[2.003,over,'triangle']]){
       if(!level)continue
       const o=ctx.createOscillator(),v=ctx.createGain()
@@ -115,6 +115,12 @@ export function instrument(ctx,out){
     hic:i=>{chirp(0,360+i*30,1050+i*70,.075,{g:.095,rise:.005,bend:.95});tone(.078,240,.03,.03,'triangle')},
     // One soft wooden note for each tap.
     groove:i=>{const f=C[[0,4,2,5,3,7,4,2][i]]*2;tone(0,f,.26,.05);tone(0,f*3.93,.06,.014)},
+    // A note of a song, in the same voice it talks in: it slides up to the note, and a long
+    // one trembles a little.
+    sing:({f,d})=>{chirp(0,f*.9,f,d*1.12,{g:.105,over:.2,bend:.13,rise:.014,loose:0,wob:d>.4?24:7,rate:5.6});chirp(0,f*3.6,f*3,d*.5,{g:.008,over:0,bend:.2,loose:0})},
+    // Sleigh bells, and the low note they walk along with.
+    jingle:(k=.5)=>{for(const [f,g] of [[3136,.011],[4190,.012],[5274,.009],[6645,.006]]){tone(0,f*(.99+Math.random()*.02),.13,g*k);tone(.055,f*(.99+Math.random()*.02),.09,g*k*.55)}},
+    bass:f=>{tone(0,f,.24,.045,'triangle');tone(0,f*2,.12,.014)},
     // ---- things on the page ----
     tick:()=>tone(0,2350,.03,.012),
     show:i=>[[0,4,7],[2,5,9],[4,7,10],[5,7,12],[2,7,11]][i].forEach((k,j)=>tone(j*.075,C[k]*2,.3,.026)),
@@ -153,13 +159,14 @@ const stored=()=>{try{return localStorage.getItem('sound')}catch{return null}}
 let context,master,voice,on=stored()!=='off',live=false
 const last={}
 // The least time between two of the same, so that nothing can rattle.
-const rest={say:.42,tick:.09,ripple:.12,snow:.3,medal:.12,land:.14,key:.05}
-export function play(name,arg){
+const rest={say:.42,tick:.09,ripple:.12,snow:.3,medal:.12,land:.14,key:.05,sing:0,jingle:0,bass:0}
+// late: how many seconds from now, for something that has to keep time.
+export function play(name,arg,late=0){
   if(!on||!live||document.hidden)return
   const t=context.currentTime
   if(t-(last[name]??-9)<(rest[name]??.03))return
   last[name]=t
-  voice.play(name,arg)
+  voice.play(name,arg,t+late)
 }
 // Something the robot says, unless it is already saying something.
 export const say=name=>play('say',name)

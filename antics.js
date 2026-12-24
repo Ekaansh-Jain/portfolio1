@@ -3,6 +3,7 @@
 // until they pass or you stroke it. All of them ask for their turn first (turns.js), and
 // peekaboo gives way to anything else you do.
 import {play,say} from './sound.js'
+import {SONG,LENGTH,QUARTER} from './carol.js'
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const TAU=Math.PI*2
 // How long the pointer has to rest on an eye, and how long it can wait to be found.
@@ -77,8 +78,35 @@ export function createAntics({host,bot,face,hands,tricks,reduced,game}){
     if(q>HICKED+1.5)began=0
   }
 
+  // ---- a carol ----
+  // Press its hat and it sings, with Santa on its screen for part of it. Every note is sent
+  // off a moment early, so that it sounds exactly when it should.
+  const LEAD=.42,AHEAD=.12
+  let song=null
+  function carol(){
+    if(quiet()||song&&turns.has('sing'))return
+    const live={mouth:()=>song?.open||0,phase:()=>song?.phase||0},q=n=>n*QUARTER*1000
+    if(!bot.act('sing',{face:'carol',...live,ms:LEAD*1000+q(8)},{face:'santa',...live,ms:q(15.6)},{face:'carol',...live,ms:q(LENGTH-23.6)},{face:glad(),ms:1500}))return
+    song={at:seconds()+LEAD,next:0,open:0,phase:0}
+    bot.mood.nudge(.4)
+  }
+  function singing(dt){
+    if(!song)return
+    if(!turns.has('sing')||quiet()){song=null;if(turns.has('sing')){turns.end('sing');bot.quiet()}return}
+    const t=seconds()-song.at
+    while(song.next<SONG.length&&SONG[song.next].at<t+AHEAD){
+      const {at,kind,arg}=SONG[song.next++]
+      // Too late to be worth playing, after a hitch.
+      if(at>t-.08)play(kind,arg,Math.max(0,at-t))
+    }
+    const note=SONG.find(n=>n.kind==='sing'&&t>=n.at-.02&&t<n.at+n.arg.d*.86)
+    song.open+=((note?1:0)-song.open)*(1-Math.exp(-dt*(note?34:22)))
+    song.phase=t/QUARTER/2
+    if(t>LENGTH*QUARTER+.1){song=null;bot.gesture('hop')}
+  }
+
   // ---- dancing ----
-  // Four taps, evenly spaced, on one key or on two in turn. Nobody types a word like that.
+  // Four taps, more or less even, on one key or on two in turn. Nobody types a word like that.
   let taps=[],beat=0,phase=0,tapped=0,step=0,dancing=false
   addEventListener('keydown',e=>{
     if(e.key.length!==1||e.key===' '||e.metaKey||e.ctrlKey||e.altKey||e.repeat||quiet())return
@@ -86,17 +114,19 @@ export function createAntics({host,bot,face,hands,tricks,reduced,game}){
     tapped=now
     if(dancing){
       // Keep to the beat as it is tapped now, and catch up gently.
-      if(Math.abs(gap/beat-1)<.32)beat+=(gap-beat)*.35
-      phase+=(Math.round(phase)-phase)*.6
+      const near=[1,.5].find(k=>Math.abs(gap/beat/k-1)<.35)
+      if(near)beat+=(gap/near-beat)*.35
+      if(near!==.5)phase+=(Math.round(phase)-phase)*.6
       play('groove',step++%8)
       return
     }
-    taps=gap>1.1?[]:taps;taps.push({now,key:e.key});if(taps.length>4)taps.shift()
+    taps=gap>1.25?[]:taps;taps.push({now,key:e.key});if(taps.length>4)taps.shift()
     if(taps.length<4||new Set(taps.map(t=>t.key)).size>2)return
     const gaps=taps.slice(1).map((t,i)=>t.now-taps[i].now),mean=gaps.reduce((a,b)=>a+b)/3
-    if(mean<.27||mean>.95||gaps.some(g=>Math.abs(g/mean-1)>.2))return
+    if(mean<.13||mean>1.05||gaps.some(g=>Math.abs(g/mean-1)>.3))return
     if(!turns.take('dance',500))return
-    dancing=true;beat=mean;phase=0;step=0;taps=[]
+    // Tapped very fast, it takes every other one.
+    dancing=true;beat=mean<.29?mean*2:mean;phase=0;step=0;taps=[]
     bot.act('dance',{face:'groove',phase:()=>phase,ms:60000})
     play('groove',step++);bot.mood.nudge(.3)
   })
@@ -105,18 +135,19 @@ export function createAntics({host,bot,face,hands,tricks,reduced,game}){
     if(dancing&&(!turns.has('dance')||quiet())){dancing=false;if(turns.has('dance')){turns.end('dance');bot.quiet()}}
     // Four more bars of nothing, and it takes a bow.
     if(dancing&&t-tapped>beat*4.4){dancing=false;bot.act('dance',{face:'wink',ms:1200});bot.gesture('nod');say('wink')}
-    swing+=((dancing?1:0)-swing)*(1-Math.exp(-dt*(dancing?9:6)))
+    const on=dancing||song
+    swing+=((on?1:0)-swing)*(1-Math.exp(-dt*(on?9:6)))
     if(swing<.002){swing=0;return}
     const was=Math.floor(phase)
-    phase+=dt/beat
-    if(dancing&&Math.floor(phase)>was)tricks.kick+=(was%2?-1:1)*1.5
+    phase=song?song.phase:phase+dt/(beat||.54)
+    if(on&&Math.floor(phase)>was)tricks.kick+=(was%2?-1:1)*1.5
     const down=Math.cos(phase*TAU),side=Math.cos(phase*Math.PI)
     tricks.y+=(-.1*down+.02)*swing;tricks.pitch+=.075*down*swing
     tricks.roll+=.17*side*swing;tricks.x+=-.07*side*swing;tricks.yaw+=.2*Math.sin(phase*Math.PI)*swing
   }
   return {
-    hiccup,
-    update(dt,t,where){at=where;peekaboo(dt,t);hiccups(t);dance(dt,seconds())},
-    get lively(){return shy>0||began>0||swing>0}
+    hiccup,carol,
+    update(dt,t,where){at=where;peekaboo(dt,t);hiccups(t);singing(dt);dance(dt,seconds())},
+    get lively(){return shy>0||began>0||swing>0||!!song}
   }
 }

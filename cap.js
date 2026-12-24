@@ -137,7 +137,9 @@ export function createCap(body){
   const s={x:0,z:0,vx:0,vz:0},trail=Array.from({length:BONES},()=>({x:0,z:0}))
   let was=null
   return {
-    felt,
+    felt,hat,
+    // Knocked by a finger.
+    flick(way=1){s.vz+=way*9;s.vx-=3},
     // frost: with snow on its head the hat sits a little higher, on top of it.
     // size: how big the robot is, in real pixels. Small, a few layers of fur are plenty.
     update(dt,frost,still,size=900){
