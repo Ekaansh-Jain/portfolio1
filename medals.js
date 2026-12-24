@@ -203,6 +203,8 @@ function open(){
     scene.add(strap.mesh,body,clasp)
     return {strap,body,clasp,surfaces,cut,x:0,y:0,R:1,L:1,swing:0,sv:0,lean:0,lv:0,push:0,pv:0,yaw:0,yv:0,goal:0,rate:3.1+i*.17,out:1,ov:0,full:1,way:i%2?-1:1,turned:false,away:true}
   })
+  // The shade on the wall is soft and moves slowly, so it need not be new on every frame.
+  let beat=0
   const hoar=createHoar(scene,hung),twins=hung.map(m=>mirror(m.cut))
   let railY=0,railR=6,chosen=0
   view.resize=()=>{
@@ -266,6 +268,9 @@ function open(){
   view.covered=()=>stage.choreography?.stack>=1
   addEventListener('scroll',()=>view.wake(),{passive:true})
   view.frame=(dt,t)=>{
+    const fresh=quality.pick(4,2,1)
+    renderer.shadowMap.autoUpdate=fresh===1
+    if(fresh>1&&beat++%fresh===0)renderer.shadowMap.needsUpdate=true
     const box=canvas.getBoundingClientRect(),scroll=lastTop===null?0:box.top-lastTop
     lastTop=box.top
     const steps=2,h=dt/steps

@@ -5,7 +5,7 @@
 {
   const scene=document.querySelector('.history'),canvas=scene.querySelector('.flurry')
   const still=matchMedia('(prefers-reduced-motion: reduce)'),dialog=document.querySelector('dialog')
-  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true})
+  const gl=!quality.none&&canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true})
   if(gl){
     const COUNT=innerWidth<800?2400:7000,BURST=170,DENSER=.28
     const noise=`
@@ -71,7 +71,7 @@
     // How far the wind has carried everything so far, and how hard it blows.
     let blown=0,gust=0,push=0,chapter=0,thick=1
     function fit(){
-      ratio=Math.min(devicePixelRatio,2)
+      ratio=Math.min(devicePixelRatio,quality.pick(1.25,1.5,2))
       W=canvas.clientWidth;H=canvas.clientHeight
       canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)
       wake()
@@ -94,7 +94,7 @@
       gl.viewport(0,0,canvas.width,canvas.height)
       gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
       use(flakes,still.matches?40:now/1000%4000,[x,y,vx,vy])
-      gl.drawArrays(gl.POINTS,0,Math.round(COUNT*thick))
+      gl.drawArrays(gl.POINTS,0,Math.round(COUNT*thick*quality.pick(.45,.7,1)))
       if(shaken){
         const age=(now-shaken.at)/1000
         if(age>2)shaken=null
@@ -121,6 +121,7 @@
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true})
     new IntersectionObserver(([e])=>{visible=e.isIntersecting;last=performance.now();wake()}).observe(canvas)
     new ResizeObserver(fit).observe(canvas)
+    quality.on(fit)
     document.addEventListener('visibilitychange',wake)
     dialog.addEventListener('close',wake)
     still.addEventListener('change',wake)

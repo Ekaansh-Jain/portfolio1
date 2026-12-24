@@ -28,6 +28,33 @@
 <meta name="theme-color" content="#f5f4ef">
 <script src="wake.js"></script>
 <link rel="stylesheet" href="studio.css">
+<!-- The robot and everything it is made of, asked for at once instead of one after the other. -->
+<link rel="modulepreload" href="bot.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="model.js">
+<link rel="modulepreload" href="journey.js">
+<link rel="modulepreload" href="sound.js">
+<link rel="modulepreload" href="water.js">
+<link rel="modulepreload" href="drops.js">
+<link rel="modulepreload" href="wet.js">
+<link rel="modulepreload" href="shore.js">
+<link rel="modulepreload" href="face.js">
+<link rel="modulepreload" href="panel.js">
+<link rel="modulepreload" href="mood.js">
+<link rel="modulepreload" href="wall.js">
+<link rel="modulepreload" href="hands.js">
+<link rel="modulepreload" href="game.js">
+<link rel="modulepreload" href="night.js">
+<link rel="modulepreload" href="frost.js">
+<link rel="modulepreload" href="peek.js">
+<link rel="modulepreload" href="tricks.js">
+<link rel="modulepreload" href="flakes.js">
+<link rel="modulepreload" href="habits.js">
+<link rel="modulepreload" href="antics.js">
+<link rel="modulepreload" href="carol.js">
+<link rel="modulepreload" href="turns.js">
+<link rel="modulepreload" href="cap.js">
+<script defer src="quality.js"></script>
 <script defer src="content.js"></script>
 <script defer src="river.js"></script>
 <script defer src="explain.js"></script>
@@ -41,13 +68,10 @@
 <script defer src="dust.js"></script>
 <script defer src="snow.js"></script>
 <script type="module" src="bot.js"></script>
-<script type="module" src="printer.js"></script>
-<script type="module" src="television.js"></script>
-<script type="module" src="medals.js"></script>
 </head>
 <body id="top">
 <canvas class="dust" aria-hidden="true"></canvas>
-<button class="night" aria-label="Turn on the light"><em>Click to turn on the light</em></button>
+<button class="night" aria-label="Turn on the light"><span class="lids"><i></i><i></i></span><em><span class="mouse">Click</span><span class="finger">Tap</span> to turn on the light</em></button>
 <button id="sound" title="Turn sound on" aria-label="Sound" aria-pressed="false"><i></i><i></i><i></i><i></i><i></i><span></span></button>
 <header><nav><a href="#projects">Projects</a><a href="#experience">Experience</a><a href="#achievements">Achievements</a><a href="#stack">Stack</a><a href="#contact">Contact</a></nav></header>
 <button class="bot" disabled aria-label="Say hello to Pico, the robot">
@@ -57,7 +81,7 @@
 <section class="hero">
 <h1><svg viewBox="0 0 1200 194" role="img" aria-label="Ekaansh Jain"><text x="-12" y="166" textLength="1211" lengthAdjust="spacingAndGlyphs">Ekaansh Jain</text></svg></h1>
 <div class="shadow"></div>
-<div class="home" aria-hidden="true"><svg class="fallback" viewBox="0 0 500 500" aria-hidden="true"><g transform="rotate(-9 250 250)"><path d="M250 150V76" stroke="black" stroke-width="10"/><circle cx="250" cy="76" r="21" fill="#ff4a10"/><rect x="36" y="200" width="428" height="123" rx="40"/><rect x="65" y="125" width="370" height="270" rx="95" fill="#ff4a10"/><rect x="90" y="155" width="320" height="199" rx="76"/><path stroke="#fff" stroke-linecap="round" stroke-width="31" d="M180 218v60m140 -60v60"/></g></svg>
+<div class="home" aria-hidden="true"><span class="fallback"></span>
 </div>
 <strong class="role">AI Engineer</strong>
 <p class="intro">I build AI agents that work together, from routing drones to trading energy.</p>
@@ -77,7 +101,7 @@
 </section>
 <section id="experience" class="chapter">
   <div class="scene history">
-    <div class="magpie" aria-hidden="true"><div class="drift"><img alt="" loading="lazy" decoding="async" sizes="100vw" src="uploads/monet-the-magpie-graded.jpg" srcset="uploads/monet-the-magpie-graded-sm.webp 1100w, uploads/monet-the-magpie-graded.webp 1800w"></div></div>
+    <div class="magpie" aria-hidden="true"><div class="drift"><img alt="" loading="lazy" decoding="async" sizes="(max-width:800px) 80vw, 100vw" src="uploads/monet-the-magpie-graded-sm.webp" srcset="uploads/monet-the-magpie-graded-sm.webp 1100w, uploads/monet-the-magpie-graded.webp 1800w"></div></div>
     <div class="artspace" aria-hidden="true"></div>
     <canvas class="flurry" aria-hidden="true"></canvas>
   </div>

@@ -11,7 +11,8 @@
   const main=document.querySelector('main'),dialog=document.querySelector('dialog')
   const still=matchMedia('(prefers-reduced-motion: reduce)')
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true})
-  if(gl){
+  quality.look(gl)
+  if(gl&&!quality.none){
     const EDGE=90,DEPTH=.16,CELL=26,WAVES=5
     // The three slow waves of the sheet. Where they draw the dots together, a fold appears.
     const program=gl.createProgram()
@@ -72,7 +73,7 @@
 
     // How far the page has been scrolled, leaving out where it was put right by itself.
     const rolled=()=>scrollY-(stage.slid||0)
-    let W=0,H=0,ratio=1,count=0,cols=1,span=1,gap=0,coarse=1,raf=0,visible=true,last=0,skip=false,slow=0,lost=false
+    let W=0,H=0,ratio=1,count=0,cols=1,span=1,gap=0,coarse=quality.pick(1.3,1,1),raf=0,visible=true,last=0,skip=false,lost=false,again=false
     let nx=1,ny=1,cx=CELL,cy=CELL,nodes=0,net,vel,now_
     let mx=-9999,my=-9999,ox=-9999,oy=-9999,scroll=0,energy=0,flat=true,lamp=0
     const tone=[.4,.39,.37]
@@ -82,9 +83,10 @@
       const w=canvas.clientWidth,h=canvas.clientHeight
       if(!w||!h)return
       // A phone's address bar only changes the height; the weave can stay as it is.
-      const same=w===W&&h<=span-EDGE*2&&gap
+      const same=w===W&&h<=span-EDGE*2&&gap&&!again
+      again=false
       W=w;H=h
-      ratio=Math.min(devicePixelRatio||1,2)
+      ratio=Math.min(devicePixelRatio||1,quality.pick(1.25,1.5,2))
       canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)
       gl.viewport(0,0,canvas.width,canvas.height)
       if(!same)lay()
@@ -198,12 +200,11 @@
       if(energy<.05&&mx===ox&&my===oy&&rolled()===scroll&&(skip=!skip))return
       const since=now-last
       last=now
-      // If the machine cannot keep up, use a coarser weave.
-      if(since<120){slow=slow*.97+(since>38?.03:0);if(slow>.6&&count>4000){coarse*=1.4;slow=0;lay()}}
       const dt=Math.min(.034,Math.max(.004,since/1000))
       step(dt,now/1000);draw(now/1000)
     }
     function wake(){if(!raf&&visible)raf=requestAnimationFrame(frame)}
+    quality.on(()=>{coarse=quality.pick(1.3,1,1);again=true;fit()})
     const resume=()=>{last=performance.now();scroll=rolled();wake()}
     addEventListener('wave',e=>{
       if(still.matches||!visible||document.hidden)return

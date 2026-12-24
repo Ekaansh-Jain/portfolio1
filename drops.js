@@ -21,7 +21,7 @@ export function createDrops(scene){
   const map=new T.CanvasTexture(behind)
   const art=new Image()
   art.onload=()=>{behind.getContext('2d').drawImage(art,0,0,256,256);map.needsUpdate=true}
-  art.src='uploads/monet-morning-seine-graded.jpg'
+  calm.then(()=>{art.src='uploads/monet-morning-seine-graded-sm.webp'})
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{now:{value:0},behind:{value:map},part:{value:new T.Vector4(0,0,1,1)},paper:{value:0},floor_:{value:-1}},
     vertexShader:`

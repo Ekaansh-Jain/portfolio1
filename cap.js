@@ -6,8 +6,8 @@ import {noise,cloud} from './frost.js'
 const TAU=Math.PI*2
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),mix=(a,b,k)=>a+(b-a)*k
 const ease=(a,b,v)=>{const k=clamp((v-a)/(b-a));return k*k*(3-2*k)}
-// From the first of December until the decorations come down.
-export const festive=(d=new Date)=>d.getMonth()===11||d.getMonth()===0&&d.getDate()<7
+// See wake.js, which has to know it first.
+export const festive=()=>document.documentElement.classList.contains('festive')
 const X=.79,Z=.02,BONES=7,ROUND=60,ROWS=64
 
 export function createCap(body){

@@ -282,11 +282,11 @@ function open(){
   // ---- what is on ----
   const small=matchMedia('(max-width:800px)').matches,reels=CASES.map(()=>null)
   const fetching=[]
-  const load=i=>fetching[i]||=bring(i)
+  const load=i=>fetching[i]||=calm.then(()=>bring(i))
   async function bring(i){
     reels[i]=0
     const img=new Image()
-    img.src=small?CASES[i].image.replace('.jpg','-sm.webp'):CASES[i].image
+    img.src=small?CASES[i].image.replace('.jpg','-sm.webp'):CASES[i].image.replace('.jpg','.webp')
     try{
       await img.decode()
       const wide=small?1024:1600
@@ -388,9 +388,8 @@ function open(){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();machine.classList.remove('built');canvas.style.display='none';knob.remove();stage.perch=stage.glass=stage.tube=null})
   return view.begin().then(()=>{
     machine.classList.add('built');view.wake()
-    // Behind the cover all five pictures are fetched straight away, the one that is on first.
-    const first_=stage.view?.on||0
-    return load(first_).then(()=>Promise.all(CASES.map((_,n)=>load(n))))
+    // All five pictures are fetched as soon as the robot is up, the one that is on first.
+    load(stage.view?.on||0).then(()=>CASES.forEach((_,n)=>load(n)))
   })
 }
 later(open,350)

@@ -56,7 +56,8 @@ body{font-family:"Helvetica Neue",Arial,sans-serif}
 body>header{z-index:5}
 .home{pointer-events:none}
 .bot:disabled{display:none}
-.fallback{width:100%;height:100%}
+.fallback{display:block;width:100%;height:100%;background:url(uploads/pico-still.webp) center/contain no-repeat}
+.festive .fallback{background-image:url(uploads/pico-still-cap.webp)}
 .bot:focus-visible{outline:none}
 .bot:focus-visible~#objects{filter:drop-shadow(0 0 5px #ff681f)}
 #sound{background:#26251fde;backdrop-filter:blur(10px);width:36px;height:36px}
@@ -185,7 +186,7 @@ main,footer{position:relative}
 #works p{margin-top:1.75em;font-size:clamp(17px,1.58vw,34px);line-height:1.34;letter-spacing:-.03em;max-width:25ch;color:#33322e;text-wrap:pretty}
 /* The painting hangs a little lower than the page, with all of its edges showing. */
 #contact{padding:17svh 2.6vw 2.6vw;min-height:max(100svh,620px);display:grid}
-.lake{display:flex;align-items:center;min-height:0;height:calc(max(100svh,620px) - 17svh - 2.6vw);background:#203241 url(uploads/monet-morning-seine-graded.jpg) center/cover;color:#fff8eb;overflow:hidden;box-shadow:0 1px 0 #fff8,0 2px 3px #2c1f1452,0 26px 48px -18px #2c1f1488}
+.lake{display:flex;align-items:center;min-height:0;height:calc(max(100svh,620px) - 17svh - 2.6vw);background:#203241 center/cover;color:#fff8eb;overflow:hidden;box-shadow:0 1px 0 #fff8,0 2px 3px #2c1f1452,0 26px 48px -18px #2c1f1488}
 .lake:after{content:'';position:absolute;inset:0;background:linear-gradient(95deg,#07161cac,transparent 78%),linear-gradient(transparent 68%,#0c1826c9);pointer-events:none}
 .waiting{opacity:0!important}
 .sun.dock{left:73%;top:56%;width:min(27vw,40svh)}
@@ -447,6 +448,19 @@ dialog figure img{display:block;width:100%;height:100%;object-fit:cover;border-r
 .hero :is(.role,.intro){animation-name:follow-half}
 @keyframes follow-half{from{opacity:0;translate:0 calc(-50% + 14px)}}
 .night em{position:absolute;left:0;right:0;bottom:9svh;text-align:center;font:italic clamp(18px,1.6vw,32px) Georgia,serif;letter-spacing:-.03em;color:#e9dfca;opacity:0;transition:opacity 1.1s}
+/* Its eyes, half asleep, for as long as the robot is on its way. They move by themselves,
+   however busy everything else is, and stand where the eyes of the robot will be. */
+.lids{--w:min(54vw,78svh);position:absolute;left:50%;top:56%;width:var(--w);aspect-ratio:1;translate:-50% -50%;font-size:calc(var(--w)/100);transform-origin:44% 56%;transition:transform .15s ease-in,opacity .2s}
+.lids i{position:absolute;left:29.9%;top:49.6%;width:7.9em;height:15em;border-radius:4em;background:radial-gradient(circle,#fff9ec 56%,#fff1d000 74%) 50% 50%/.655em .655em;box-shadow:0 0 2.2em #ffb46633,inset 0 0 1.1em #ffdca03d;rotate:-6.5deg;animation:drowse 5.2s .15s cubic-bezier(.45,0,.3,1) infinite both;will-change:transform}
+.lids i+i{left:50.6%;top:47.3%;width:8.4em;height:15.6em}
+@keyframes drowse{0%{transform:scaleY(.03);opacity:0}5%{opacity:1}22%{transform:scaleY(.6)}38%{transform:scaleY(.5)}46%{transform:scaleY(.04)}53%{transform:scaleY(.66)}76%{transform:scaleY(.52)}90%{transform:scaleY(.04)}100%{transform:scaleY(.03);opacity:1}}
+.night.shut .lids{transform:scaleY(.04)}
+.night:is(.stirring,.awake) .lids{opacity:0}
+.night.awake .lids{transition:none}
+.night .finger{display:none}
+@media(max-aspect-ratio:6/5),(max-width:760px){.lids{--w:min(88vw,62svh);top:46%}}
+@media(max-width:550px){.lids{--w:min(96vw,55svh)}}
+@media(hover:none){.night .mouse{display:none}.night .finger{display:inline}}
 .night.ask em{opacity:1}
 .night:focus-visible{outline:none}
 .night:focus-visible em{text-decoration:underline;text-underline-offset:.3em}

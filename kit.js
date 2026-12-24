@@ -12,14 +12,14 @@ export function theatre(canvas,{ratio=1.75,crop=1,light}={}){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(20,1,1,10)
   scene.environment=studio(renderer,light)
   const view={renderer,scene,camera,W:1,H:1,narrow:false,resize(){},frame(){return false},covered(){return false}}
-  let quality=1,raf=0,last=0,visible=false,slow=0,ready=false,heavy=false,scrolled=0
+  let raf=0,last=0,visible=false,ready=false,heavy=false,half=false,scrolled=0
   addEventListener('scroll',()=>{scrolled=performance.now()},{passive:true})
   function fit(){
     const w=canvas.clientWidth,h=Math.round(canvas.clientHeight/crop)
     if(!w||!h)return
     view.W=w;view.H=h
     view.narrow=matchMedia('(max-aspect-ratio:6/5),(max-width:800px)').matches
-    renderer.setPixelRatio(Math.min(devicePixelRatio,ratio)*quality)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,ratio,quality.pick(1,1.4,2)))
     renderer.setSize(w,canvas.clientHeight,false)
     if(crop<1)camera.setViewOffset(w,h,0,0,w,canvas.clientHeight)
     const far=h*2.7
@@ -33,17 +33,18 @@ export function theatre(canvas,{ratio=1.75,crop=1,light}={}){
   function tick(now){
     raf=0
     if(!visible||view.covered()||document.hidden||dialog.open&&!dialog.classList.contains('leaving'))return
-    const gap=now-last,dt=Math.min(.034,Math.max(.004,gap/1000))
+    // Hanging there by itself, half the frames are plenty for a plain device.
+    if(quality.level<2&&!heavy&&now-scrolled>400&&(half=!half)){view.wake();return}
+    const dt=Math.min(.034,Math.max(.004,(now-last)/1000))
     last=now
-    // Drop resolution once or twice if the machine cannot keep up.
-    if(gap<120){slow=slow*.96+(gap>24?1:0)*.04;if(slow>.7&&quality>.62)heavy=true}
     const again=view.frame(dt,now/1000)
     renderer.render(scene,camera)
     // Changing the size of the canvas is a hitch of its own: not in the middle of a scroll.
     // It also empties it, so it is drawn again at once.
-    if(heavy&&now-scrolled>300){heavy=false;slow=0;quality*=.8;fit();renderer.render(scene,camera)}
+    if(heavy&&now-scrolled>300){heavy=false;fit();renderer.render(scene,camera)}
     if((again||heavy)&&!reduced.matches)view.wake()
   }
+  quality.on(()=>{heavy=ready;view.wake()})
   view.wake=()=>{if(!raf&&visible&&ready)raf=requestAnimationFrame(tick)}
   view.begin=async()=>{
     fit()
@@ -107,14 +108,20 @@ export function relief(size,draw,strength=2.4,soften=2,wrap=false){
 // Building things takes a moment. While the page is still covered that is the time to do
 // it, and the cover waits for it. Otherwise it is done when nothing else is going on.
 export function later(fn,delay){
-  const root=document.documentElement
-  if(root.classList.contains('asleep')||root.classList.contains('arriving')){
-    window.waits?.push(new Promise(done=>setTimeout(async()=>{try{await fn()}catch(e){console.error(e)}done()},60)))
+  const root=document.documentElement,covered=()=>root.classList.contains('asleep')&&!root.querySelector('.night.stirring')||root.classList.contains('arriving')
+  const go=wait=>setTimeout(()=>(window.requestIdleCallback||(f=>f()))(fn,{timeout:1500}),wait)
+  if(covered()){
+    window.waits?.push(new Promise(done=>setTimeout(async()=>{
+      // Somebody has turned on the light in the meantime: not in the middle of that.
+      if(!covered()){go(1700+delay);return done()}
+      try{await fn()}catch(e){console.error(e)}
+      done()
+    },60)))
     return
   }
-  const go=()=>setTimeout(()=>(window.requestIdleCallback||(f=>f()))(fn,{timeout:1500}),delay)
-  if(document.readyState==='complete')go()
-  else addEventListener('load',go,{once:true})
+  const soon=root.querySelector('.night')?1700+delay:delay
+  if(document.readyState==='complete')go(soon)
+  else addEventListener('load',()=>go(soon),{once:true})
 }
 
 // Works out the slopes and the shaded crevices of a height drawing on the graphics

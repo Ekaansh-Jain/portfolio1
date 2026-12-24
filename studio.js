@@ -52,6 +52,7 @@ const ease=x=>{const t=clamp(x);return t*t*(3-2*t)}
 const lerp=(a,b,t)=>a+(b-a)*t
 const stage=$('#stage'), area=$('#projects'), screenEl=$('.screen')
 stage.shine=SHINE
+const SMALL=c=>c.image.replace('.jpg','-sm.webp'),LARGE=c=>c.image.replace('.jpg','.webp')
 const work=[],images=[],previews=[]
 let current=-1
 CASES.forEach((item,i)=>{
@@ -66,9 +67,10 @@ CASES.forEach((item,i)=>{
   const plate=document.createElement('span')
   const img=new Image()
   img.alt=''
-  img.src=item.image
-  img.srcset=item.image.replace('.jpg','-sm.webp')+' 1024w, '+item.image+' 2560w'
-  img.sizes='(max-width:800px) 93vw, 58vw'
+  // Only seen where there is no television. See television.js.
+  img.sizes='(max-width:800px) 70vw, 58vw'
+  const fetch_=()=>{img.srcset=SMALL(item)+' 1024w, '+LARGE(item)+' 2560w'}
+  calm.then(()=>setTimeout(()=>{if(!document.querySelector('.machine.built'))fetch_()},2500))
   plate.append(img)
   $('.surfaces').append(plate)
   images.push(plate)
@@ -176,10 +178,10 @@ function openCase(i,turn){
   arrivals?.disconnect()
   dialog.style.setProperty('--tint',tints[i])
   $('dialog article').innerHTML=`<header><h2 id="title">${titles[i]}</h2><p>${p.gist}</p></header>
-  <figure><img src="${c.image}" srcset="${c.image.replace('.jpg','-sm.webp')} 1024w, ${c.image} 2560w" sizes="92vw" alt="${names[i]} on screen"></figure>
+  <figure><img src="${LARGE(c)}" srcset="${SMALL(c)} 1024w, ${LARGE(c)} 2560w" sizes="92vw" alt="${names[i]} on screen"></figure>
   <section class="how"><div class="visor"><canvas aria-hidden="true"></canvas></div><ol>${p.steps.map(([title,text])=>`<li><h3>${title}</h3><p>${text}</p></li>`).join('')}</ol></section>
   <section class="outcome"><h3>${p.result}</h3><div><p>${p.proof}</p><p>${[p.made,p.note].filter(Boolean).join('. ')}.</p>${c.repo?`<a href="${c.repo}" target="_blank" rel="noopener">Read the code${ARROW}</a>`:''}</div></section>
-  <button id="next" style="--tint:${tints[n]}"><span>Next project</span><strong>${titles[n]}</strong><span class="window"><span class="bar"><i></i><i></i><i></i>${names[n]}</span><img src="${CASES[n].image.replace('.jpg','-sm.webp')}" srcset="${CASES[n].image.replace('.jpg','-sm.webp')} 1024w, ${CASES[n].image} 2560w" sizes="74vw" alt=""></span></button>`
+  <button id="next" style="--tint:${tints[n]}"><span>Next project</span><strong>${titles[n]}</strong><span class="window"><span class="bar"><i></i><i></i><i></i>${names[n]}</span><img src="${SMALL(CASES[n])}" srcset="${SMALL(CASES[n])} 1024w, ${LARGE(CASES[n])} 2560w" sizes="74vw" alt=""></span></button>`
   $('#next').onclick=()=>{go(n,true);openCase(n,true)}
   const page=$('dialog article'),still=motion.matches
   page.querySelectorAll('h2,header p,h3').forEach(el=>{lines(el);el.classList.add('before')})

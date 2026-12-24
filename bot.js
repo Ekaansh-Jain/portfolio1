@@ -23,13 +23,18 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const TAU=Math.PI*2
 const canvas=document.createElement('canvas')
 host.disabled=true
-if(canvas.getContext('webgl2',{antialias:true,alpha:true})) init()
-else{document.body.classList.add('flat');document.documentElement.classList.remove('asleep','arriving')}
+const plain=quality.none||!canvas.getContext('webgl2',{antialias:true,alpha:true})
+if(!plain) init()
+else{document.body.classList.add('flat');dawn()}
+// The television, the medals and the printer come after the robot, and are built while the
+// page is still dark if there is time.
+waits.push(Promise.all((plain?['./printer.js']:['./television.js','./medals.js','./printer.js']).map(file=>import(file))).catch(console.error))
 
 function init(){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
   renderer.toneMapping=T.NeutralToneMapping
-  renderer.shadowMap.enabled=true
+  // Without them it is hard to tell the difference. See quality.js.
+  renderer.shadowMap.enabled=quality.level>1
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(), camera=new T.PerspectiveCamera(32,1,.1,40)
   camera.position.z=9
@@ -155,7 +160,10 @@ function init(){
   const EDGES=[[-1.66,-.585,.12],[1.66,-.585,.12],[-.5,-1.09,.62],[.62,-1.07,.6],[.1,-1.42,.2],[1.2,-.86,.5],[-1.18,-.88,.5]],THAW=30,POOL=1.42
   let drip=null,dripAt=0,dripSide=1,edge=0
   const gaze={x:0,y:0,open:1,still:false,joy:0,tired:0,cold:0}
+  let veiled=false
   function draw(){
+    // Until it wakes, the eyes in the stylesheet are all there is to see.
+    if(veiled!==night.waiting){veiled=night.waiting;canvas.style.opacity=veiled?0:''}
     const still=reduced.matches,now=performance.now(),t=still?0:now*.001
     const dt=Math.min(.05,Math.max(.001,(now-before)/1000))
     before=now
@@ -179,7 +187,8 @@ function init(){
     const small=width<(bufW===fullSide?280:360)
     // Next to the medals it gets ready to come closer: a buffer the shape of the window.
     const W=innerWidth,H=innerHeight,ready=active===6||active===7||game.open||active===8&&near>0
-    const fine=ready?Math.min(narrow.matches?2:Math.max(1.25,Math.min(devicePixelRatio,2)*.8),Math.sqrt(3.7e6/(W*H))):1
+    const most=narrow.matches?quality.pick(1.25,1.75,2):quality.level===2?Math.max(1.25,Math.min(devicePixelRatio,2)*.8):quality.sharp*.88
+    const fine=ready?Math.min(most,Math.sqrt(quality.pick(1.1e6,2.1e6,3.7e6)/(W*H))):1
     const needW=ready?Math.round(W*fine):small?Math.min(720,fullSide):fullSide,needH=ready?Math.round(H*fine):needW
     // Swapping buffers costs a few frames, so it waits until the robot is standing still.
     if(Math.abs(cx-wasX)+Math.abs(cy-wasY)+Math.abs(width-wasW)>.6)moved=now
@@ -208,7 +217,7 @@ function init(){
     camera.setViewOffset(width,width,rx-(cx-width/2),ry-(cy-width/2),rw,rh)
     // Only as much of the buffer is used as the window can show, with a little to spare.
     // It changes with the robot's size, and costs nothing to change.
-    const dense=water!==null||wild||still?99:Math.min(devicePixelRatio,2)*1.3
+    const dense=water!==null||wild||still?99:quality.sharp
     const useW=Math.min(bufW,Math.ceil(rw*dense)),useH=Math.min(bufH,Math.ceil(rh*dense))
     renderer.clear()
     renderer.setViewport(0,bufH-useH,useW,useH)
@@ -312,7 +321,7 @@ function init(){
     if(spinning>1.2||pat>.4||snow&&frost>=snow)snowing=0
     if(tricks.shed&&frost>tricks.left){frost=Math.max(tricks.left,frost-dt*tricks.pace);snowing=0}
     thaw=still?0:Math.max(0,Math.min(1,thaw+(winter<.5?dt/7:-dt/3)))
-    cap?.update(dt,frost,still,width*Math.min(devicePixelRatio,2))
+    cap?.update(dt,frost,still,width*Math.min(devicePixelRatio,2,quality.pick(.8,1.3,2)))
     body.updateMatrixWorld()
     wet.update(dt,t,{afloat:water!==null&&cy+width*(wet.afloat?.34:.23)>water,shake,close,still,thaw:frost>.03?thaw*Math.min(1,.25+frost)*.66:0},body.matrixWorld)
     winterly.update(frost,t,chill,still,thaw,tricks.bare)
@@ -364,7 +373,7 @@ function init(){
     settled=close===1&&power===1&&!wall.lively
     gaze.cold=still?frost:mood.cold
     if(!still){gaze.joy=mood.joy;gaze.tired=mood.tired}
-    const pitchPx=width*.391/60*Math.min(devicePixelRatio,2)
+    const pitchPx=width*.391/60*Math.min(devicePixelRatio,2,quality.sharp)
     face.update(gaze,dt,Math.max(0,Math.min(1,(pitchPx-1.5)/1.5)))
     shadow.style.scale=String(.94-Math.sin(t*1.9)*.08)
     if(width<1)return
@@ -434,14 +443,30 @@ function init(){
     side=document.querySelector('.home').getBoundingClientRect().width
     canvas.style.width=canvas.style.height=side+'px'
     canvas.style.transformOrigin='0 0'
-    fullSide=Math.min(Math.ceil(side*2.5),1600)
+    fullSide=Math.min(Math.ceil(side*(quality.level===2?2.5:quality.sharp)),1600)
     lay()
     draw()
   }
   resize()
   // Get everything ready that only turns up later, the drops and the river included.
   renderer.compile(scene,camera);shore.prepare()
-  document.querySelector(".fallback").remove()
+  function lighten(){
+    // Switching shadows off for good would mean building every material again.
+    key.shadow.autoUpdate=false;key.shadow.intensity=0
+    fullSide=Math.min(Math.ceil(side*quality.sharp),1600)
+  }
+  quality.on(lighten)
+  // Asking for a pixel makes it wait until the graphics chip is done.
+  if(quality.level&&!document.hidden){
+    const gl=renderer.getContext(),pixel=new Uint8Array(4)
+    const time=()=>{const from=performance.now();draw();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);return performance.now()-from}
+    let best=time();for(let n=0;n<4&&n*best<160;n++)best=Math.min(best,time())
+    quality.judge(best)
+  }
+  // The picture that stood in for it. With the light already on, the one fades into the other.
+  const double=document.querySelector('.fallback'),root=document.documentElement
+  if(root.classList.contains('asleep')||root.classList.contains('arriving')||reduced.matches)double.remove()
+  else canvas.animate({opacity:[0,1]},{duration:420,easing:'ease-out'}).onfinish=()=>double.remove()
   host.disabled=false
   addEventListener('resize',resize)
   const dialog=document.querySelector('dialog')
@@ -451,6 +476,9 @@ function init(){
   function animate(now=performance.now()){
     cancelAnimationFrame(raf)
     if(document.hidden||dialog.open)return
+    quality.tick(now)
+    // Everything else is being got ready, and nobody can see it yet.
+    if(night.waiting){raf=requestAnimationFrame(animate);return}
     // Once the names are up and nothing is happening there is nothing to draw.
     if(lent)lent=false
     else if(now-lastFrame>=(now<burst?7:30)&&!(settled&&now>burst&&!wall.lively)){

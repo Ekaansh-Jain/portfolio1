@@ -58,7 +58,7 @@
     watch(magpie,()=>(window.requestIdleCallback||setTimeout)(bake,{timeout:900}))
     img.addEventListener('load',bake)
   }
-  if(document.readyState==='complete')start();else addEventListener('load',start,{once:true})
+  calm.then(start)
 
   // ---- the colour behind the television ----
   const poster=document.querySelector('.poster'),glow=document.createElement('canvas'),shape=document.createElement('canvas'),g=glow.getContext('2d')

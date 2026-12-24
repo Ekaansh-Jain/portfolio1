@@ -4,10 +4,11 @@
 {
   const lake=document.querySelector('.lake'),canvas=lake.querySelector('.water')
   const still=matchMedia('(prefers-reduced-motion: reduce)'),dialog=document.querySelector('dialog')
-  const gl=canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true})
+  const gl=!quality.none&&canvas.getContext('webgl',{alpha:true,antialias:false,premultipliedAlpha:true})
   // Where the far bank meets the water, as a share of the painting's height.
   const BANK=.543,RINGS=14
-  const picture={w:1800,h:1582}
+  const picture={w:1800,h:1582},PICTURE='uploads/monet-morning-seine-graded'+(innerWidth<800?'-sm':'')+'.webp'
+  calm.then(()=>{lake.style.backgroundImage='url('+PICTURE+')'})
   let wake=()=>{}
   let W=1,H=1,ratio=1,crop=.5,raf=0,visible=false,ready=false,broken=false,last=0
   const rings=[],drops={at:-9,x:0,y:0,size:1}
@@ -163,9 +164,9 @@
       for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR)
       ready=true;fit()
     }
-    img.src='uploads/monet-morning-seine-graded.jpg'
+    calm.then(()=>{img.src=PICTURE})
     function fit(){
-      ratio=Math.min(devicePixelRatio,1.5)
+      ratio=Math.min(devicePixelRatio,quality.pick(.8,1.1,1.5))
       W=canvas.clientWidth;H=canvas.clientHeight
       if(!W||!H)return
       crop=parseFloat(getComputedStyle(lake).backgroundPositionX)/100
@@ -204,6 +205,7 @@
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();broken=true;canvas.style.display='none'})
     new IntersectionObserver(([e])=>{visible=e.isIntersecting;wake()}).observe(lake)
     new ResizeObserver(fit).observe(canvas)
+    quality.on(()=>ready&&fit())
     document.addEventListener('visibilitychange',()=>wake())
     dialog.addEventListener('close',()=>wake())
     still.addEventListener('change',()=>wake())
